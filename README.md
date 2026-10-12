@@ -20,7 +20,7 @@ Then either:
 2. if the camera is already on your network, press **Find cameras**, or
 3. press **Demo camera** to try everything without a camera.
 
-Use Chrome or Edge for the Bluetooth tab; footage works in any browser.
+Use Chrome or Edge for the Bluetooth tab; footage works in any browser. Browsers only allow Bluetooth on `https://` pages or `localhost`, so to use it from a phone run `npm run dev:lan` and accept the certificate warning once. iPhones have no Web Bluetooth in any browser except third-party ones such as Bluefy.
 
 > The app must be served by its own dev/preview server (`npm run dev` or `npm run build && npm run preview`), because that server also runs the small camera proxy described below. A static host won't work.
 
@@ -28,7 +28,8 @@ Use Chrome or Edge for the Bluetooth tab; footage works in any browser.
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Dev server with the camera proxy |
+| `npm run dev` | Dev server with the camera proxy, on this computer only |
+| `npm run dev:lan` | Same, over HTTPS on the local network so phones can use Bluetooth (self-signed certificate) |
 | `npm test` | All tests (Vitest) |
 | `npm run typecheck` | TypeScript, strict mode |
 | `npm run build` / `npm run preview` | Production build, served with the proxy |

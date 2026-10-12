@@ -69,6 +69,7 @@ export function MediaBrowser({ camera }: { camera: CameraState }) {
 
       {openId && (
         <MediaViewer
+          key={openId}
           items={visible}
           openId={openId}
           isDemo={camera.connection!.isDemo}

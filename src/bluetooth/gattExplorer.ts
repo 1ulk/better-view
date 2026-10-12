@@ -1,0 +1,120 @@
+/**
+ * Pick a dash cam over Web Bluetooth and list its services and
+ * characteristics with friendly names.
+ *
+ * Browsers only reveal services named in `optionalServices` when the device
+ * is picked, so we ask for the dash cam service, every camera product UUID
+ * and the other Garmin services found in the app, plus a few standard ones.
+ */
+import {
+  CAMERA_PRODUCTS,
+  cameraProductUuids,
+  DASHCAM_SERVICE,
+  dashcamCharacteristicId,
+  reverseUuidBytes,
+  UNIDENTIFIED_GARMIN_SERVICES,
+} from './dashcamUuids';
+
+export interface ExploredCharacteristic {
+  uuid: string;
+  name?: string;
+  properties: string[];
+  characteristic: BluetoothRemoteGATTCharacteristic;
+}
+
+export interface ExploredService {
+  uuid: string;
+  name?: string;
+  characteristics: ExploredCharacteristic[];
+}
+
+const STANDARD_NAMES: Record<string, string> = {
+  '00001800-0000-1000-8000-00805f9b34fb': 'Generic Access',
+  '0000180a-0000-1000-8000-00805f9b34fb': 'Device Information',
+  '0000180f-0000-1000-8000-00805f9b34fb': 'Battery',
+  '00002a00-0000-1000-8000-00805f9b34fb': 'Device Name',
+  '00002a19-0000-1000-8000-00805f9b34fb': 'Battery Level',
+  '00002a24-0000-1000-8000-00805f9b34fb': 'Model Number',
+  '00002a25-0000-1000-8000-00805f9b34fb': 'Serial Number',
+  '00002a26-0000-1000-8000-00805f9b34fb': 'Firmware Revision',
+  '00002a29-0000-1000-8000-00805f9b34fb': 'Manufacturer Name',
+};
+
+/** Standard services worth seeing: Generic Access, Device Information, Battery. */
+const STANDARD_SERVICES = [0x1800, 0x180a, 0x180f];
+
+function buildNameTable(): Map<string, string> {
+  const names = new Map(Object.entries(STANDARD_NAMES));
+  names.set(DASHCAM_SERVICE, 'Garmin dash cam service');
+  for (const product of CAMERA_PRODUCTS) {
+    const label = `${product.description} (${product.codename})`;
+    names.set(product.uuid, label);
+    names.set(reverseUuidBytes(product.uuid), `${label}, reversed`);
+  }
+  return names;
+}
+
+const NAMES = buildNameTable();
+
+export function describeUuid(uuid: string): string | undefined {
+  const dashcamId = dashcamCharacteristicId(uuid);
+  if (dashcamId) return `Dash cam characteristic 0x${dashcamId}`;
+  return NAMES.get(uuid.toLowerCase());
+}
+
+export function characteristicProperties(properties: BluetoothCharacteristicProperties): string[] {
+  const flags: Array<[keyof BluetoothCharacteristicProperties, string]> = [
+    ['read', 'read'],
+    ['write', 'write'],
+    ['writeWithoutResponse', 'write-no-response'],
+    ['notify', 'notify'],
+    ['indicate', 'indicate'],
+  ];
+  return flags.filter(([key]) => properties[key]).map(([, label]) => label);
+}
+
+export const hasWebBluetooth = (): boolean => typeof navigator !== 'undefined' && 'bluetooth' in navigator;
+
+/** Show the browser's device picker. Any device can be chosen; Garmin services are requested up front. */
+export async function pickBluetoothDevice(): Promise<BluetoothDevice> {
+  if (!hasWebBluetooth()) throw new Error('This browser has no Web Bluetooth. Use Chrome or Edge on a computer or Android.');
+  return navigator.bluetooth.requestDevice({
+    acceptAllDevices: true,
+    optionalServices: [DASHCAM_SERVICE, ...cameraProductUuids(), ...UNIDENTIFIED_GARMIN_SERVICES, ...STANDARD_SERVICES],
+  });
+}
+
+export async function exploreServices(server: BluetoothRemoteGATTServer): Promise<ExploredService[]> {
+  const services = await server.getPrimaryServices();
+  return Promise.all(
+    services.map(async (service) => {
+      const characteristics = await service.getCharacteristics().catch(() => []);
+      return {
+        uuid: service.uuid,
+        name: describeUuid(service.uuid),
+        characteristics: characteristics.map((characteristic) => ({
+          uuid: characteristic.uuid,
+          name: describeUuid(characteristic.uuid),
+          properties: characteristicProperties(characteristic.properties),
+          characteristic,
+        })),
+      };
+    }),
+  );
+}
+
+export function toHex(data: Uint8Array): string {
+  return Array.from(data, (byte) => byte.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+}
+
+/** Printable ASCII with dots for everything else, like a hex dump's right-hand column. */
+export function toPrintable(data: Uint8Array): string {
+  return Array.from(data, (byte) => (byte >= 0x20 && byte < 0x7f ? String.fromCharCode(byte) : '·')).join('');
+}
+
+/** Parse "0A 1b ff", "0a1bff" or "0x0A,0x1B" into bytes. */
+export function fromHex(text: string): Uint8Array {
+  const digits = text.replace(/0x/gi, '').replace(/[^0-9a-f]/gi, '');
+  if (digits.length % 2 !== 0) throw new Error('Hex needs an even number of digits');
+  return Uint8Array.from(digits.match(/../g) ?? [], (pair) => parseInt(pair, 16));
+}

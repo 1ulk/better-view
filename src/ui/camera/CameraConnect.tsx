@@ -24,8 +24,7 @@ export function CameraConnect({ camera }: { camera: CameraState }) {
           </li>
           <li>Join that network from this computer, then connect below. Most cameras live at {DEFAULT_CAMERA_ADDRESS}.</li>
           <li>
-            Or skip the hotspot entirely: put the camera on your home Wi-Fi from the <strong>Wi-Fi</strong> tab after
-            connecting over Bluetooth, then use <strong>Find cameras</strong>.
+            If the camera is already on your home Wi-Fi, use <strong>Find cameras</strong> instead. No hotspot needed.
           </li>
         </ol>
 

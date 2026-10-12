@@ -20,14 +20,10 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
   const item = items[index];
   const previous = items[index - 1];
   const next = items[index + 1];
+  // The parent keys this component by item, so this state starts fresh for every item.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [playbackFailed, setPlaybackFailed] = useState(false);
   const [lowRes, setLowRes] = useState(false);
-
-  useEffect(() => {
-    setConfirmingDelete(false);
-    setPlaybackFailed(false);
-  }, [openId]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -53,7 +49,7 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
       <div className="viewer" role="dialog" aria-modal="true" aria-label={item.name} onClick={(event) => event.stopPropagation()}>
         <div className="viewer-stage">
           {item.kind === 'video' && !playbackFailed && (
-            <video key={videoUrl} src={videoUrl} poster={item.thumbnailUrl} controls autoPlay playsInline onError={() => setPlaybackFailed(true)} />
+            <video src={videoUrl} poster={item.thumbnailUrl} controls autoPlay playsInline onError={() => setPlaybackFailed(true)} />
           )}
           {item.kind === 'video' && playbackFailed && (
             <div className="viewer-message">

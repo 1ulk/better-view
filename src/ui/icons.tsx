@@ -19,44 +19,6 @@ function Icon({ children, size = 18 }: { children: ReactNode; size?: number }) {
   );
 }
 
-export const BluetoothIcon = () => (
-  <Icon>
-    <path d="m7 7 10 10-5 5V2l5 5L7 17" />
-  </Icon>
-);
-
-export const ChipIcon = () => (
-  <Icon>
-    <rect x="6" y="6" width="12" height="12" rx="2" />
-    <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
-  </Icon>
-);
-
-export const SearchIcon = () => (
-  <Icon>
-    <circle cx="11" cy="11" r="7" />
-    <path d="m20 20-3.5-3.5" />
-  </Icon>
-);
-
-export const WifiIcon = ({ size }: { size?: number }) => (
-  <Icon size={size}>
-    <path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0" />
-    <circle cx="12" cy="19" r="1" fill="currentColor" />
-  </Icon>
-);
-
-export const LockIcon = () => (
-  <Icon size={14}>
-    <rect x="5" y="11" width="14" height="10" rx="2" />
-    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-  </Icon>
-);
-
-export const ArrowIcon = ({ direction }: { direction: 'in' | 'out' }) => (
-  <Icon size={14}>{direction === 'in' ? <path d="M19 5 5 19M5 9v10h10" /> : <path d="M5 19 19 5M9 5h10v10" />}</Icon>
-);
-
 export const CloseIcon = () => (
   <Icon size={16}>
     <path d="M6 6l12 12M18 6 6 18" />

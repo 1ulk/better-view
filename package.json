@@ -1,8 +1,8 @@
 {
-  "name": "garmin-drive-web",
+  "name": "dashcam-web",
   "private": true,
   "version": "0.1.0",
-  "description": "A fast, readable web replacement for the Garmin Drive app (BLE + Wi-Fi), built from a decompiled APK.",
+  "description": "A fast, readable web app for Garmin dash cams: browse footage over Wi-Fi, set up over Bluetooth.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,11 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -b --noEmit",
-    "extract-protos": "node tools/extract-protos.mjs decompiled/jadx/sources/com/garmin/proto/generated protocol/proto"
+    "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
-    "protobufjs": "^7.6.6",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
@@ -33,7 +31,6 @@
     "vitest": "^4.1.11"
   },
   "allowScripts": {
-    "esbuild@0.28.2": true,
-    "protobufjs@7.6.6": true
+    "esbuild@0.28.2": true
   }
 }

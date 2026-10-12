@@ -77,14 +77,28 @@ Synthetic example values based on the Mini 2 scan format; real identifiers and c
 
 The app bonds with the camera before anything else: its connect code logs "Ensuring we are bonded" and calls `createBond()` if the camera isn't bonded yet [java: `f34.java`]. An unpaired phone only sees the *Generic Access* service [observed]. Web Bluetooth can't start pairing, so pair the camera in the phone's own Bluetooth settings first.
 
-### Services
+### Services and characteristics
 
-- Cameras advertise a product UUID that identifies the product line (`DriveCam` = `3421ac37-338a-434c-818c-363ee67a3767`, plus dēzl Cam, RV Cam and codenamed lines). The app also accepts each UUID with its 16 bytes reversed [java: `am2`].
-- `ABD22800-81B1-4429-BC15-EB4869827151` is `multilink::cAutomotiveMultilinkBleServiceId` [native-sym]: Garmin's multi-link transport (the same one watches use under `6A4E2800`) for automotive devices. `ABD2xxxx` UUIDs are built at runtime as `"ABD2" + 16-bit id + "-81B1-4429-BC15-EB4869827151"` [native code]. About 80 such ids appear as characteristics `ABD231xx-81B1-4429-BC15-EB4869827151` (`3100–3111`, `3120–3123`, `3130–3149`, `3150–3152`, `3170–3178`, `3180–3182`, `3190–3191`, `31B0–31B3`, `31C0–31C6`) [native-str].
-- Each setting or feature appears to be its own characteristic. The code has `CharacteristicBaseCapability_t` and `BaseRequest_t::GetRequestCharacteristic` [native-sym], plus one capability class per feature: `WifiModeCapability`, `ScannedWifiNetworksCapability`, `ConfigureWifiNetworkCapability`, `CurrentWifiNetworkInfoCapability`, `DefaultAccessPointIpAddressCapability`, `AudioModeCapability`, `SaveVideoCapability`, `FormatSDCapability`, `DateTimeCapability`, `DeviceEncryptKeyCapability`, parking-guard settings, … [native-str].
-- Some requests carry JSON (`JsonRequestString`, `Long Command Response`) or protobuf (`proto.device.Response`, `proto.device.fileio.*`) [native-str].
+Every service and characteristic has a named constant, `dashcam::device::request::ble::c<Name>ServiceId` / `c<Name>CharacteristicId` [native-sym]. One static initialiser loads each constant next to its UUID string, which gives the mapping below [native code]. It checks out against the standard entries: GAP service = `0x1800`, friendly name = `0x2A00`. All UUIDs are `ABD2xxxx-81B1-4429-BC15-EB4869827151`; the table lists `xxxx`. The full table lives in `src/bluetooth/dashcamGatt.ts`.
 
-**Still to do (Ghidra):** map each `ABD231xx` characteristic to its capability, work out the value encodings, and find out what `DeviceEncryptKeyCapability` protects. That turns the Bluetooth tab into one-click setup.
+| Service | Id | Characteristics |
+| --- | --- | --- |
+| GAP | `1800` | `2A00` friendly name |
+| Audio & video | `3100` | `3101` audio mode, `3102` snapshot trigger, `3103` video recording trigger, `3104` RTC date/time, `3105` UTC offset, `3106` resolution, `3107`–`3109` speed/location/date-time overlays, `310A` speed units, `310B` date format, `310C` time format, `310D` promptly delete videos, `310E` flip, `310F` mirror, `3110` exposure, `3111` video status |
+| Wireless | `3120` | `3121` **Wi-Fi on**, `3122` BLE power, `3123` BLE pairing mode |
+| Misc | `3130` | `3131` firmware, `3132` volume, `3133` brightness, `3134` colour mode, `3135` sync camera, `3136` format SD, `3137` restore defaults, `3138` travelapse, `3139` event detection, `313A` record after power loss, `313B`–`313D` parking mode valid/on/duration, `313E` incident sensitivity, `313F` DCx5 presence, `3140` friendly name, `3141` SD error, `3142` incident detected, `3143` voice locale, `3144` reboot, `3145` safety camera alerts, `3146` notify, `3147` wake word, `3148` parking sensitivity, `3149` theft alert |
+| Network | `3150` | `3151` **network info**, `3152` network member info |
+| ADAS | `3170` | `3171` horizontal placement, `3172` vehicle height, `3173` collision sensitivity, `3174` go alert, `3175` lane departure, `3176` blind spot, `3177` turn signal, `3178` proximity side |
+| File system | `3180` | `3181` file size, `3182` file read |
+| GPS | `3190` | `3191` position injection |
+| Bluetooth | `31B0` | `31B1` MAC address, `31B2` pairing, `31B3` status |
+| Parking guard | `31C0` | `31C1` auto start, `31C2` detect motion, `31C3` monitor time, `31C4` record before incident, `31C5` status, `31C6` run on battery |
+
+Also named, but with UUIDs not spelled out as strings: `MultiLensResolution`, `MultiExposureValue`.
+
+Separately, `ABD22800` is `multilink::cAutomotiveMultilinkBleServiceId` [native-sym]: Garmin's multi-link transport for automotive devices (watches use `6A4E2800`). A paired Mini 2 doesn't expose it [observed].
+
+**Still to do:** value encodings, especially Wi-Fi on (`3121`) and network info (`3151`), which together are likely the "turn on the hotspot and get its name and password" step.
 
 ## Not dash cam related
 

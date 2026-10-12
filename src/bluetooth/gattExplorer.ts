@@ -16,6 +16,7 @@ import {
   reverseUuidBytes,
   UNIDENTIFIED_GARMIN_SERVICES,
 } from './dashcamUuids';
+import { DASHCAM_NAMES, DASHCAM_SERVICE_UUIDS } from './dashcamGatt';
 
 export interface ExploredCharacteristic {
   uuid: string;
@@ -65,9 +66,11 @@ function buildNameTable(): Map<string, string> {
 const NAMES = buildNameTable();
 
 export function describeUuid(uuid: string): string | undefined {
-  const dashcamId = dashcamCharacteristicId(uuid);
-  if (dashcamId) return `Dash cam characteristic 0x${dashcamId}`;
-  return NAMES.get(uuid.toLowerCase());
+  const lower = uuid.toLowerCase();
+  const known = DASHCAM_NAMES.get(lower) ?? NAMES.get(lower);
+  if (known) return known;
+  const dashcamId = dashcamCharacteristicId(lower);
+  return dashcamId ? `Dash cam characteristic 0x${dashcamId}` : undefined;
 }
 
 export function characteristicProperties(properties: BluetoothCharacteristicProperties): string[] {
@@ -96,6 +99,7 @@ export async function pickBluetoothDevice({ name, extraServices = [] }: PickOpti
   const optionalServices = [
     ...new Set([
       ...extraServices,
+      ...DASHCAM_SERVICE_UUIDS,
       GARMIN_ADVERTISED_SERVICE,
       DASHCAM_SERVICE,
       ...cameraProductUuids(),

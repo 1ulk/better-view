@@ -1,15 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   exploreServices,
   fromHex,
   hasWebBluetooth,
   pickBluetoothDevice,
+  queueGattOperation,
   toHex,
   toPrintable,
   type ExploredCharacteristic,
   type ExploredService,
 } from '../bluetooth/gattExplorer';
 import { Card, ErrorCallout, useAsyncAction } from './shared';
+
+/** Values seen per characteristic UUID, newest last, as "hex   text" lines. */
+type ValueLog = Record<string, string[]>;
+
+const MAX_VALUES_PER_CHARACTERISTIC = 20;
 
 /**
  * Connect to a camera over Bluetooth and poke at its GATT services. This is
@@ -19,15 +25,18 @@ import { Card, ErrorCallout, useAsyncAction } from './shared';
 export function BluetoothExplorer() {
   const [server, setServer] = useState<BluetoothRemoteGATTServer | null>(null);
   const [services, setServices] = useState<ExploredService[] | null>(null);
+  const [values, setValues] = useState<ValueLog>({});
+  const [copied, setCopied] = useState(false);
   /** Bumped by "Read all"; every readable row reads when it changes. */
   const [readAllRequest, setReadAllRequest] = useState(0);
-  const { pending, error, run } = useAsyncAction<'connect'>();
+  const { pending, error, run } = useAsyncAction<'connect' | 'copy'>();
 
   const connect = () =>
     run('connect', async () => {
       const device = await pickBluetoothDevice();
       const connected = await device.gatt!.connect();
       setServices(await exploreServices(connected));
+      setValues({});
       setServer(connected);
     });
 
@@ -37,6 +46,19 @@ export function BluetoothExplorer() {
     setServices(null);
   };
 
+  const recordValue = useCallback((uuid: string, view: DataView) => {
+    const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+    const line = `${toHex(bytes)}   ${toPrintable(bytes)}`;
+    setValues((log) => ({ ...log, [uuid]: [...(log[uuid] ?? []).slice(-(MAX_VALUES_PER_CHARACTERISTIC - 1)), line] }));
+  }, []);
+
+  const copyReport = () =>
+    run('copy', async () => {
+      await navigator.clipboard.writeText(buildReport(server?.device.name, services ?? [], values));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+
   // Drop the connection when leaving this screen.
   useEffect(() => () => server?.disconnect(), [server]);
 
@@ -44,11 +66,14 @@ export function BluetoothExplorer() {
     <div className="stack">
       <Card
         title={server ? (server.device.name ?? 'Bluetooth device') : 'Bluetooth explorer'}
-        description="Lists the camera's Garmin services and lets you read, subscribe to and write each characteristic."
+        description="Shows the camera's Garmin Bluetooth services. Footage itself only travels over Wi-Fi; Bluetooth is how the camera is set up."
         actions={
           server ? (
             <>
               <button onClick={() => setReadAllRequest((count) => count + 1)}>Read all</button>
+              <button className="secondary" onClick={copyReport}>
+                {copied ? 'Copied' : 'Copy report'}
+              </button>
               <button className="secondary" onClick={disconnect}>
                 Disconnect
               </button>
@@ -71,7 +96,13 @@ export function BluetoothExplorer() {
         <Card key={service.uuid} title={service.name ?? 'Unknown service'} description={<span className="mono">{service.uuid}</span>}>
           <ul className="characteristics">
             {service.characteristics.map((characteristic) => (
-              <CharacteristicRow key={characteristic.uuid} item={characteristic} readAllRequest={readAllRequest} />
+              <CharacteristicRow
+                key={characteristic.uuid}
+                item={characteristic}
+                values={values[characteristic.uuid] ?? []}
+                onValue={recordValue}
+                readAllRequest={readAllRequest}
+              />
             ))}
           </ul>
         </Card>
@@ -80,47 +111,56 @@ export function BluetoothExplorer() {
   );
 }
 
-function CharacteristicRow({ item, readAllRequest }: { item: ExploredCharacteristic; readAllRequest: number }) {
-  const [values, setValues] = useState<string[]>([]);
+interface CharacteristicRowProps {
+  item: ExploredCharacteristic;
+  values: string[];
+  onValue(uuid: string, value: DataView): void;
+  readAllRequest: number;
+}
+
+function CharacteristicRow({ item, values, onValue, readAllRequest }: CharacteristicRowProps) {
   const [writeText, setWriteText] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const { error, run } = useAsyncAction<'read' | 'subscribe' | 'write'>();
-  const { characteristic, properties } = item;
-
-  const record = (view: DataView | undefined) => {
-    if (!view) return;
-    const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
-    setValues((previous) => [...previous.slice(-19), `${toHex(bytes)}   ${toPrintable(bytes)}`]);
-  };
-
-  const read = () => run('read', async () => record(await characteristic.readValue()));
+  const { characteristic, properties, uuid } = item;
   const readable = properties.includes('read');
+  const canWrite = properties.includes('write') || properties.includes('write-no-response');
+
+  const read = () =>
+    run('read', async () => {
+      onValue(uuid, await queueGattOperation(() => characteristic.readValue()));
+    });
+
+  const subscribe = () =>
+    run('subscribe', async () => {
+      characteristic.addEventListener('characteristicvaluechanged', () => {
+        if (characteristic.value) onValue(uuid, characteristic.value);
+      });
+      await queueGattOperation(() => characteristic.startNotifications());
+      setSubscribed(true);
+    });
+
+  const write = () =>
+    run('write', async () => {
+      const buffer = fromHex(writeText).buffer as ArrayBuffer;
+      await queueGattOperation(() =>
+        properties.includes('write')
+          ? characteristic.writeValueWithResponse(buffer)
+          : characteristic.writeValueWithoutResponse(buffer),
+      );
+    });
 
   useEffect(() => {
     if (readAllRequest > 0 && readable) void read();
     // Only react to new "Read all" requests, not to `read` being recreated each render.
   }, [readAllRequest, readable]);
-  const subscribe = () =>
-    run('subscribe', async () => {
-      characteristic.addEventListener('characteristicvaluechanged', () => record(characteristic.value));
-      await characteristic.startNotifications();
-      setSubscribed(true);
-    });
-  const write = () =>
-    run('write', async () => {
-      const buffer = fromHex(writeText).buffer as ArrayBuffer;
-      if (properties.includes('write')) await characteristic.writeValueWithResponse(buffer);
-      else await characteristic.writeValueWithoutResponse(buffer);
-    });
-
-  const canWrite = properties.includes('write') || properties.includes('write-no-response');
 
   return (
     <li className="characteristic">
       <div className="characteristic-heading">
         <div>
           <strong>{item.name ?? 'Unknown characteristic'}</strong>
-          <div className="mono muted small">{item.uuid}</div>
+          <div className="mono muted small">{uuid}</div>
         </div>
         <div className="chips">
           {properties.map((property) => (
@@ -160,4 +200,19 @@ function CharacteristicRow({ item, readAllRequest }: { item: ExploredCharacteris
       {values.length > 0 && <pre className="mono hex">{values.join('\n')}</pre>}
     </li>
   );
+}
+
+/** Plain-text dump of everything on screen, for pasting into a chat or bug report. */
+export function buildReport(deviceName: string | undefined, services: ExploredService[], values: ValueLog): string {
+  const lines = [`Device: ${deviceName ?? '(no name)'}`, `Captured: ${new Date().toISOString()}`, ''];
+  for (const service of services) {
+    lines.push(`Service ${service.uuid}  ${service.name ?? 'Unknown service'}`);
+    for (const characteristic of service.characteristics) {
+      const name = characteristic.name ?? 'Unknown characteristic';
+      lines.push(`  ${characteristic.uuid}  ${name}  [${characteristic.properties.join(', ')}]`);
+      for (const value of values[characteristic.uuid] ?? []) lines.push(`      ${value}`);
+    }
+    lines.push('');
+  }
+  return lines.join('\n');
 }

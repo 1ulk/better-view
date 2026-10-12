@@ -11,6 +11,7 @@ import {
   cameraProductUuids,
   DASHCAM_SERVICE,
   dashcamCharacteristicId,
+  GARMIN_MULTILINK_SERVICE,
   reverseUuidBytes,
   UNIDENTIFIED_GARMIN_SERVICES,
 } from './dashcamUuids';
@@ -46,6 +47,8 @@ const STANDARD_SERVICES = [0x1800, 0x180a, 0x180f];
 function buildNameTable(): Map<string, string> {
   const names = new Map(Object.entries(STANDARD_NAMES));
   names.set(DASHCAM_SERVICE, 'Garmin dash cam service');
+  for (const uuid of UNIDENTIFIED_GARMIN_SERVICES) names.set(uuid, 'Garmin service (purpose unknown)');
+  names.set(GARMIN_MULTILINK_SERVICE, 'Garmin multi-link service');
   for (const product of CAMERA_PRODUCTS) {
     const label = `${product.description} (${product.codename})`;
     names.set(product.uuid, label);
@@ -101,6 +104,19 @@ export async function exploreServices(server: BluetoothRemoteGATTServer): Promis
       };
     }),
   );
+}
+
+let gattQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Run GATT operations one at a time. Web Bluetooth rejects a read, write or
+ * subscribe while another is still in flight ("GATT operation already in
+ * progress"), so everything that touches a characteristic goes through here.
+ */
+export function queueGattOperation<T>(operation: () => Promise<T>): Promise<T> {
+  const result = gattQueue.then(operation);
+  gattQueue = result.catch(() => undefined);
+  return result;
 }
 
 export function toHex(data: Uint8Array): string {

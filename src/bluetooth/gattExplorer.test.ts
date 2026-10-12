@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cameraProductUuids, dashcamCharacteristicId, reverseUuidBytes } from './dashcamUuids';
-import { characteristicProperties, describeUuid, fromHex, toHex, toPrintable } from './gattExplorer';
+import { characteristicProperties, describeUuid, fromHex, queueGattOperation, toHex, toPrintable } from './gattExplorer';
 
 describe('describeUuid', () => {
   it('names dash cam, product and standard UUIDs in any case', () => {
@@ -9,6 +9,7 @@ describe('describeUuid', () => {
     expect(describeUuid('3421AC37-338A-434C-818C-363EE67A3767')).toBe('Garmin Dash Cam (DriveCam)');
     expect(describeUuid(reverseUuidBytes('3421ac37-338a-434c-818c-363ee67a3767'))).toBe('Garmin Dash Cam (DriveCam), reversed');
     expect(describeUuid('0000180f-0000-1000-8000-00805f9b34fb')).toBe('Battery');
+    expect(describeUuid('6a4e3500-667b-11e3-949a-0800200c9a66')).toBe('Garmin service (purpose unknown)');
     expect(describeUuid('12345678-0000-0000-0000-000000000000')).toBeUndefined();
   });
 });
@@ -27,6 +28,27 @@ describe('dash cam UUIDs', () => {
   it('extracts the short id of dash cam characteristics only', () => {
     expect(dashcamCharacteristicId('abd231c6-81b1-4429-bc15-eb4869827151')).toBe('31C6');
     expect(dashcamCharacteristicId('abd22800-81b1-4429-bc15-eb4869827151')).toBeUndefined();
+  });
+});
+
+describe('queueGattOperation', () => {
+  it('runs operations one at a time, even when one fails', async () => {
+    const events: string[] = [];
+    const operation = (name: string, fail = false) => () =>
+      new Promise<string>((resolve, reject) => {
+        events.push(`start ${name}`);
+        setTimeout(() => {
+          events.push(`end ${name}`);
+          fail ? reject(new Error(name)) : resolve(name);
+        }, 5);
+      });
+    const results = await Promise.allSettled([
+      queueGattOperation(operation('a')),
+      queueGattOperation(operation('b', true)),
+      queueGattOperation(operation('c')),
+    ]);
+    expect(events).toEqual(['start a', 'end a', 'start b', 'end b', 'start c', 'end c']);
+    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected', 'fulfilled']);
   });
 });
 

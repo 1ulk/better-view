@@ -19,8 +19,9 @@ export function CameraConnect({ camera }: { camera: CameraState }) {
       >
         <ol className="steps">
           <li>
-            On the camera, open the <strong>Wi-Fi</strong> or <strong>Share Gallery</strong> screen. It shows a network
-            name and password.
+            Get the camera's Wi-Fi name and password. Cameras with a screen show them under <strong>Wi-Fi</strong> or{' '}
+            <strong>Share Gallery</strong>. Screenless cameras such as the Mini 2 only hand them out over Bluetooth;
+            reading them from the <strong>Bluetooth</strong> tab is still being worked out.
           </li>
           <li>Join that network from this computer, then connect below. Most cameras live at {DEFAULT_CAMERA_ADDRESS}.</li>
           <li>

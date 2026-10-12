@@ -100,3 +100,26 @@ describe('footage', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('Bluetooth report', () => {
+  it('lists services, characteristics and the values read', async () => {
+    const { buildReport } = await import('./BluetoothExplorer');
+    const report = buildReport(
+      'Dash Cam Mini 2',
+      [
+        {
+          uuid: '6a4e3500-667b-11e3-949a-0800200c9a66',
+          name: 'Garmin service (purpose unknown)',
+          characteristics: [
+            { uuid: '6a4e3501-667b-11e3-949a-0800200c9a66', properties: ['read', 'notify'], characteristic: {} as BluetoothRemoteGATTCharacteristic },
+          ],
+        },
+      ],
+      { '6a4e3501-667b-11e3-949a-0800200c9a66': ['48 69   Hi'] },
+    );
+    expect(report).toContain('Device: Dash Cam Mini 2');
+    expect(report).toContain('Service 6a4e3500-667b-11e3-949a-0800200c9a66  Garmin service (purpose unknown)');
+    expect(report).toContain('  6a4e3501-667b-11e3-949a-0800200c9a66  Unknown characteristic  [read, notify]');
+    expect(report).toContain('      48 69   Hi');
+  });
+});

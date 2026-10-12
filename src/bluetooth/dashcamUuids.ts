@@ -38,9 +38,12 @@ export function dashcamCharacteristicId(uuid: string): string | undefined {
   return DASHCAM_CHARACTERISTIC.exec(uuid.toLowerCase())?.[1]?.toUpperCase();
 }
 
+/** Garmin's multi-link service, used by navigators and watches for their general protocol. */
+export const GARMIN_MULTILINK_SERVICE = '6a4e2800-667b-11e3-949a-0800200c9a66';
+
 /** Other Garmin services in libgecko.so whose purpose isn't known yet. */
 export const UNIDENTIFIED_GARMIN_SERVICES: readonly string[] = [
-  '6a4e2800-667b-11e3-949a-0800200c9a66', // Garmin multi-link (navigators, watches)
+  GARMIN_MULTILINK_SERVICE,
   '6a4e3500-667b-11e3-949a-0800200c9a66',
   '0939b9d2-b69b-478a-a82b-02e346191bbc',
   '2c1d6405-3438-46e7-bd8d-50899cba10c0',

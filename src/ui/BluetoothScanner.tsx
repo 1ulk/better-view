@@ -135,8 +135,13 @@ export function BluetoothScanner({ onConnect }: BluetoothScannerProps) {
   );
 }
 
+const clockFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+
 function ScanDetails({ result }: { result: ScanResult }) {
   const lines = [
+    ...(result.garmin
+      ? [`Garmin product ${result.garmin.productNumber} · device clock ${clockFormat.format(result.garmin.clock)}`]
+      : []),
     ...result.serviceUuids.map((uuid) => `service ${uuid}${describeUuid(uuid) ? `  (${describeUuid(uuid)})` : ''}`),
     ...result.serviceData.map((entry) => `service data ${entry.uuid}: ${entry.hex}`),
     ...result.manufacturerData.map((entry) => `${companyName(entry.companyId)} data: ${entry.hex}`),

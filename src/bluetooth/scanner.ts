@@ -17,6 +17,31 @@ export const GARMIN_COMPANY_ID = 0x0087;
 
 export const SCAN_FLAG_URL = 'chrome://flags/#enable-experimental-web-platform-features';
 
+/** Garmin timestamps count seconds from 1989-12-31T00:00:00Z. */
+const GARMIN_EPOCH_UNIX_SECONDS = 631_065_600;
+
+export interface GarminAdvertisement {
+  productNumber: number;
+  flags: number;
+  /** The device's own clock. */
+  clock: Date;
+}
+
+/**
+ * Decode Garmin manufacturer data: product number (u16), a flags byte, then
+ * the device clock as Garmin time (u32), all little-endian. Worked out from a
+ * Dash Cam Mini 2, whose clock matched the scan time to within seconds.
+ */
+export function decodeGarminManufacturerData(bytes: Uint8Array): GarminAdvertisement | undefined {
+  if (bytes.length < 7) return undefined;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return {
+    productNumber: view.getUint16(0, true),
+    flags: view.getUint8(2),
+    clock: new Date((view.getUint32(3, true) + GARMIN_EPOCH_UNIX_SECONDS) * 1000),
+  };
+}
+
 export interface ScanResult {
   id: string;
   name?: string;
@@ -28,6 +53,7 @@ export interface ScanResult {
   /** Garmin company id in the manufacturer data, or a known camera product UUID. */
   isGarmin: boolean;
   product?: CameraProduct;
+  garmin?: GarminAdvertisement;
   seenCount: number;
   lastSeen: Date;
 }
@@ -55,6 +81,7 @@ export function summarizeAdvertisement(event: AdvertisementLike, now: Date = new
   const manufacturerData = [...event.manufacturerData].map(([companyId, view]) => ({ companyId, hex: toHex(bytesOf(view)) }));
   const serviceData = [...event.serviceData].map(([uuid, view]) => ({ uuid: uuid.toLowerCase(), hex: toHex(bytesOf(view)) }));
   const product = productFor([...serviceUuids, ...serviceData.map((entry) => entry.uuid)]);
+  const garminData = event.manufacturerData.get(GARMIN_COMPANY_ID);
   return {
     id: event.device.id,
     name: event.name ?? event.device.name ?? undefined,
@@ -65,6 +92,7 @@ export function summarizeAdvertisement(event: AdvertisementLike, now: Date = new
     serviceData,
     isGarmin: Boolean(product) || manufacturerData.some((entry) => entry.companyId === GARMIN_COMPANY_ID),
     product,
+    garmin: garminData ? decodeGarminManufacturerData(bytesOf(garminData)) : undefined,
     seenCount: 1,
     lastSeen: now,
   };
@@ -92,6 +120,7 @@ export function mergeScanResult(previous: ScanResult | undefined, next: ScanResu
     serviceData: byKey(previous.serviceData, next.serviceData, (entry) => entry.uuid),
     isGarmin: previous.isGarmin || next.isGarmin,
     product: next.product ?? previous.product,
+    garmin: next.garmin ?? previous.garmin,
     seenCount: previous.seenCount + 1,
   };
 }
@@ -116,6 +145,9 @@ export function buildScanReport(results: ScanResult[]): string {
   const lines = [`Bluetooth scan, ${new Date().toISOString()}, ${results.length} devices`, ''];
   for (const result of sortScanResults(results)) {
     lines.push(`${result.name ?? '(no name)'}  rssi=${result.rssi ?? '?'}  seen=${result.seenCount}${result.isGarmin ? '  GARMIN' : ''}`);
+    if (result.garmin) {
+      lines.push(`  garmin product=${result.garmin.productNumber} flags=0x${result.garmin.flags.toString(16)} clock=${result.garmin.clock.toISOString()}`);
+    }
     for (const uuid of result.serviceUuids) lines.push(`  service ${uuid}  ${describeUuid(uuid) ?? ''}`.trimEnd());
     for (const entry of result.manufacturerData) lines.push(`  manufacturer ${companyName(entry.companyId)}: ${entry.hex}`);
     for (const entry of result.serviceData) lines.push(`  service data ${entry.uuid}: ${entry.hex}`);

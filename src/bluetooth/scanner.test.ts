@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildScanReport,
+  decodeGarminManufacturerData,
   GARMIN_COMPANY_ID,
   mergeScanResult,
   servicesToRequest,
@@ -37,6 +38,18 @@ describe('summarizeAdvertisement', () => {
 
   it('treats unrelated devices as non-Garmin', () => {
     expect(summarizeAdvertisement(advertisement({ manufacturerData: new Map([[0x004c, view(2)]]) })).isGarmin).toBe(false);
+  });
+});
+
+describe('decodeGarminManufacturerData', () => {
+  it('reads product number, flags and the device clock (Garmin time)', () => {
+    // Captured from a Dash Cam Mini 2 at about 20:59:57 UTC on 2026-10-12.
+    const decoded = decodeGarminManufacturerData(Uint8Array.of(0xf7, 0x0e, 0x20, 0x4a, 0xfe, 0x2f, 0x45, 0x10));
+    expect(decoded).toEqual({ productNumber: 3831, flags: 0x20, clock: new Date('2026-10-12T20:59:54.000Z') });
+  });
+
+  it('ignores data too short to hold a clock', () => {
+    expect(decodeGarminManufacturerData(Uint8Array.of(0x0c, 0x05))).toBeUndefined();
   });
 });
 

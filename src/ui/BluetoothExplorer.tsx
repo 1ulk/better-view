@@ -26,10 +26,10 @@ export function BluetoothExplorer() {
   const [server, setServer] = useState<BluetoothRemoteGATTServer | null>(null);
   const [services, setServices] = useState<ExploredService[] | null>(null);
   const [values, setValues] = useState<ValueLog>({});
-  const [copied, setCopied] = useState(false);
+  const [sentAs, setSentAs] = useState<string | null>(null);
   /** Bumped by "Read all"; every readable row reads when it changes. */
   const [readAllRequest, setReadAllRequest] = useState(0);
-  const { pending, error, run } = useAsyncAction<'connect' | 'copy'>();
+  const { pending, error, run } = useAsyncAction<'connect' | 'send'>();
 
   const connect = () =>
     run('connect', async () => {
@@ -52,11 +52,16 @@ export function BluetoothExplorer() {
     setValues((log) => ({ ...log, [uuid]: [...(log[uuid] ?? []).slice(-(MAX_VALUES_PER_CHARACTERISTIC - 1)), line] }));
   }, []);
 
-  const copyReport = () =>
-    run('copy', async () => {
-      await navigator.clipboard.writeText(buildReport(server?.device.name, services ?? [], values));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+  /** Save the report on the computer running the server, so it can be read there. */
+  const sendReport = () =>
+    run('send', async () => {
+      const response = await fetch('/reports?kind=bluetooth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: buildReport(server?.device.name, services ?? [], values),
+      });
+      if (!response.ok) throw new Error(`The computer didn't accept the report (HTTP ${response.status})`);
+      setSentAs(((await response.json()) as { file: string }).file);
     });
 
   // Drop the connection when leaving this screen.
@@ -71,8 +76,8 @@ export function BluetoothExplorer() {
           server ? (
             <>
               <button onClick={() => setReadAllRequest((count) => count + 1)}>Read all</button>
-              <button className="secondary" onClick={copyReport}>
-                {copied ? 'Copied' : 'Copy report'}
+              <button className="secondary" onClick={sendReport} disabled={pending === 'send'}>
+                {pending === 'send' ? 'Sending…' : 'Send to computer'}
               </button>
               <button className="secondary" onClick={disconnect}>
                 Disconnect
@@ -88,6 +93,7 @@ export function BluetoothExplorer() {
         {!hasWebBluetooth() && (
           <p className="callout warning">This browser can't use Bluetooth. Use Chrome or Edge on a computer or Android phone.</p>
         )}
+        {sentAs && <p className="muted small">Saved on the computer as reports/{sentAs}</p>}
         <ErrorCallout error={error && !/cancel/i.test(error.message) ? error : null} />
       </Card>
 

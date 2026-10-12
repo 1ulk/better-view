@@ -3,4 +3,6 @@ dist/
 *.tsbuildinfo
 # Decompiled APK output is large and reproducible (see README).
 decompiled/
+# Reports sent from phones by the Bluetooth explorer.
+reports/
 *.apkm

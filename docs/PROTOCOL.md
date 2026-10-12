@@ -98,7 +98,25 @@ Also named, but with UUIDs not spelled out as strings: `MultiLensResolution`, `M
 
 Separately, `ABD22800` is `multilink::cAutomotiveMultilinkBleServiceId` [native-sym]: Garmin's multi-link transport for automotive devices (watches use `6A4E2800`). A paired Mini 2 doesn't expose it [observed].
 
-**Still to do:** value encodings, especially Wi-Fi on (`3121`) and network info (`3151`), which together are likely the "turn on the hotspot and get its name and password" step.
+### The hotspot: Wi-Fi on + network info
+
+This is the step the official app does before it switches your phone onto the camera's Wi-Fi.
+
+- **Wi-Fi on** (`3121`): one byte, `0` off, `1` on. Readable, writable, notifies [observed].
+- **Network info** (`3151`), from the app's converter (the call operator of the function object passed to `ReadRequest_t` in `CreateReadNetworkInfoRequest`) [native code]:
+
+  | Bytes | Field |
+  | --- | --- |
+  | 0–5 | MAC address of the camera's Wi-Fi |
+  | 6–15 | password, 10 characters, **plain text** |
+  | 16… | network name, up to a zero byte |
+
+  The app caches it as `NetworkInfo_t { MacAddress, SSID, Password }` [native code].
+- **Network member info** (`3152`): the same layout for each linked camera, after a two-byte header. A Mini 2 linked with a 67W reports the 67W's network here [observed].
+
+Example from a Mini 2: network `DC Mini2-<5 digits>`, password 10 printable ASCII characters including punctuation.
+
+**Still to do:** encodings of the remaining settings (most are a single byte; the values seen match the app's option lists), and the file system service.
 
 ## Not dash cam related
 

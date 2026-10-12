@@ -455,6 +455,68 @@ button.danger:hover:not(:disabled) {
   min-width: 160px;
 }
 
+/* ─── Camera Wi-Fi ─────────────────────────────────────────────────────────── */
+
+.camera-wifi {
+  border-color: var(--accent);
+}
+
+.wifi-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.wifi-status.on {
+  color: var(--ok);
+}
+
+.wifi-status.on .status-dot {
+  background: var(--ok);
+}
+
+.network-details {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.network-details > div {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.network-details dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.network-details dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.small-button {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.subheading {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
 /* ─── Bluetooth scanner ─────────────────────────────────────────────────────── */
 
 .scan-list {

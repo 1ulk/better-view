@@ -15,7 +15,9 @@ import {
   type ValueLog,
 } from '../bluetooth/gattExplorer';
 import { servicesToRequest, type ScanResult } from '../bluetooth/scanner';
+import { NETWORK_SERVICE } from '../bluetooth/cameraWifi';
 import { BluetoothScanner } from './BluetoothScanner';
+import { CameraWifiCard } from './CameraWifiCard';
 import { sendReport } from './sendReport';
 import { Card, ErrorCallout, useAsyncAction } from './shared';
 
@@ -105,6 +107,7 @@ export function BluetoothExplorer() {
       </Card>
 
       {!server && showScanner && <BluetoothScanner onConnect={connectToScanned} />}
+      {server && services?.some((service) => service.uuid === NETWORK_SERVICE) && <CameraWifiCard server={server} />}
 
       {services && services.every((service) => service.uuid === GENERIC_ACCESS_SERVICE) && <PairingHint />}
       {services?.map((service) => (

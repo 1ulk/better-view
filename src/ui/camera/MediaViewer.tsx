@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { formatBytes, formatDuration } from '../../camera/mediaLibrary';
 import type { CameraMediaItem } from '../../camera/virbProtocol';
+import { isNativeApp } from '../../platform/nativeApp';
 import { ChevronIcon, CloseIcon } from '../icons';
 
 interface MediaViewerProps {
@@ -83,9 +84,12 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
                 Low-res
               </label>
             )}
-            <a className="button secondary" href={item.url} download={item.name}>
-              Download
-            </a>
+            {/* The app's WebView can't save links; downloading is browser-only for now. */}
+            {!isNativeApp() && (
+              <a className="button secondary" href={item.url} download={item.name}>
+                Download
+              </a>
+            )}
             {confirmingDelete ? (
               <button className="danger" onClick={() => onDelete(item)} disabled={deleting}>
                 {deleting ? 'Deleting…' : 'Really delete?'}

@@ -61,6 +61,10 @@ Keys present as string literals [native-str]: `media`, `url`, `name`, `type`, `d
 
 Notably **absent** compared with VIRB action cams: `thumbUrl`, `fileSize`, `fileType`. The parser in `src/camera/virbProtocol.ts` is lenient about these.
 
+### Joining the hotspot
+
+The official app joins with a `WifiNetworkSpecifier` request and binds to that network, with retries and a BSSID check [java: `cx.java`, `WifiUtils.isGarminBSSID`]. This app does the same in `CameraWifiPlugin.java`: one `requestNetwork` with the SSID and WPA2 password, then `bindProcessToNetwork`, so only this app uses the camera's network.
+
 ## Bluetooth
 
 ### What a Dash Cam Mini 2 advertises
@@ -75,7 +79,7 @@ Synthetic example values based on the Mini 2 scan format; real identifiers and c
 
 ### Pairing comes first
 
-The app bonds with the camera before anything else: its connect code logs "Ensuring we are bonded" and calls `createBond()` if the camera isn't bonded yet [java: `f34.java`]. An unpaired phone only sees the *Generic Access* service [observed]. Web Bluetooth can't start pairing, so pair the camera in the phone's own Bluetooth settings first.
+The app bonds with the camera before anything else: its connect code logs "Ensuring we are bonded" and calls `createBond()` if the camera isn't bonded yet [java: `f34.java`]. An unpaired phone only sees the *Generic Access* service [observed]. The app pairs with `createBond()` the same way (via the Capacitor Bluetooth plugin).
 
 ### Services and characteristics
 

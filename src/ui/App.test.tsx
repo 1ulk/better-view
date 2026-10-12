@@ -18,16 +18,9 @@ describe('App', () => {
     render(<App />);
     expect(screen.getByRole('status')).toHaveTextContent('Not connected');
     expect(screen.getByLabelText('Camera address')).toHaveValue('192.168.0.1');
-    expect(screen.getByRole('tab', { name: 'Footage' })).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('explains when the browser has no Bluetooth', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await user.click(screen.getByRole('tab', { name: 'Bluetooth' }));
-    // jsdom has no Web Bluetooth, just like Safari or Firefox.
-    expect(screen.getByRole('button', { name: /pick a device/i })).toBeDisabled();
-    expect(screen.getByText(/this browser can't use bluetooth/i)).toBeInTheDocument();
+    // Bluetooth + Wi-Fi joining needs the Android app; the browser offers the demo instead.
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeDisabled();
+    expect(screen.getByText(/needs the Android app/)).toBeInTheDocument();
   });
 
   it('shows the camera in the header once connected', async () => {
@@ -95,88 +88,9 @@ describe('footage', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 502 })));
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole('button', { name: 'Connect' }));
+    await user.click(screen.getByRole('button', { name: 'Connect by address' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The camera at 192.168.0.1 answered with HTTP 502');
     vi.unstubAllGlobals();
   });
 });
 
-describe('Bluetooth report', () => {
-  it('lists services, characteristics and the values read', async () => {
-    const { buildReport } = await import('../bluetooth/gattExplorer');
-    const report = buildReport(
-      'Dash Cam Mini 2',
-      [
-        {
-          uuid: '6a4e3500-667b-11e3-949a-0800200c9a66',
-          name: 'Garmin service (purpose unknown)',
-          characteristics: [
-            { uuid: '6a4e3501-667b-11e3-949a-0800200c9a66', properties: ['read', 'notify'], characteristic: {} as BluetoothRemoteGATTCharacteristic },
-          ],
-        },
-      ],
-      { '6a4e3501-667b-11e3-949a-0800200c9a66': ['48 69   Hi'] },
-    );
-    expect(report).toContain('Device: Dash Cam Mini 2');
-    expect(report).toContain('Service 6a4e3500-667b-11e3-949a-0800200c9a66  Garmin service (purpose unknown)');
-    expect(report).toContain('  6a4e3501-667b-11e3-949a-0800200c9a66  Unknown characteristic  [read, notify]');
-    expect(report).toContain('      48 69   Hi');
-  });
-});
-
-describe('Bluetooth scanning', () => {
-  /** A stand-in for navigator.bluetooth that can replay advertisements. */
-  function installFakeBluetooth() {
-    const adapter = new EventTarget() as EventTarget & Record<string, unknown>;
-    const stop = vi.fn();
-    adapter.requestLEScan = vi.fn(async () => ({ active: true, stop }));
-    adapter.requestDevice = vi.fn(async () => {
-      throw new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError');
-    });
-    Object.defineProperty(navigator, 'bluetooth', { value: adapter, configurable: true });
-    const advertise = (fields: Record<string, unknown>) =>
-      adapter.dispatchEvent(Object.assign(new Event('advertisementreceived'), fields));
-    return { adapter, stop, advertise, remove: () => delete (navigator as unknown as Record<string, unknown>).bluetooth };
-  }
-
-  it('explains how to enable scanning when the browser hides it', async () => {
-    const user = userEvent.setup();
-    const fake = installFakeBluetooth();
-    delete fake.adapter.requestLEScan;
-    render(<App />);
-    await user.click(screen.getByRole('tab', { name: 'Bluetooth' }));
-    await user.click(screen.getByRole('button', { name: 'Scan nearby' }));
-    expect(screen.getByText(/scanning is switched off/i)).toBeInTheDocument();
-    expect(screen.getByText('chrome://flags/#enable-experimental-web-platform-features')).toBeInTheDocument();
-    fake.remove();
-  });
-
-  it('lists advertising devices and connects asking for their advertised services', async () => {
-    const user = userEvent.setup();
-    const fake = installFakeBluetooth();
-    render(<App />);
-    await user.click(screen.getByRole('tab', { name: 'Bluetooth' }));
-    await user.click(screen.getByRole('button', { name: 'Scan nearby' }));
-    await user.click(screen.getByRole('button', { name: 'Start scan' }));
-
-    const mysteryService = '12345678-1111-2222-3333-444444444444';
-    fake.advertise({
-      device: { id: 'mini2', name: 'Front' },
-      name: 'Front',
-      rssi: -58,
-      uuids: [mysteryService],
-      manufacturerData: new Map([[0x0087, new DataView(Uint8Array.of(0xde, 0xad).buffer)]]),
-      serviceData: new Map(),
-    });
-
-    expect(await screen.findByText('Front', {}, { timeout: 2000 })).toBeInTheDocument();
-    expect(screen.getByText('Garmin', { selector: '.chip' })).toBeInTheDocument();
-    expect(screen.getByText(/Garmin data: DE AD/)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Connect' }));
-    expect(fake.adapter.requestDevice).toHaveBeenCalledWith(
-      expect.objectContaining({ filters: [{ name: 'Front' }], optionalServices: expect.arrayContaining([mysteryService]) }),
-    );
-    fake.remove();
-  });
-});

@@ -1,8 +1,58 @@
 import { useState, type FormEvent } from 'react';
+import { STEP_LABELS, type ConnectStep } from '../../camera/connectFlow';
+import { isNativeApp } from '../../platform/nativeApp';
 import { Card, ErrorCallout } from '../shared';
 import { DEFAULT_CAMERA_ADDRESS, type CameraState } from './useCamera';
 
+const STEPS: ConnectStep[] = ['finding', 'reading', 'switching-on', 'joining', 'waiting'];
+
 export function CameraConnect({ camera }: { camera: CameraState }) {
+  const native = isNativeApp();
+  const connecting = camera.pending === 'bluetooth';
+
+  return (
+    <div className="stack">
+      <Card
+        title="Connect to your camera"
+        description={
+          native
+            ? "Finds your camera over Bluetooth, turns on its Wi-Fi and joins it. Android asks you to approve joining the camera's network once."
+            : 'Connecting to a real camera needs the Android app. In the browser you can try the demo camera below.'
+        }
+        actions={
+          <button onClick={camera.connectWithBluetooth} disabled={camera.pending !== null || !native}>
+            {connecting ? 'Connecting…' : 'Connect'}
+          </button>
+        }
+      >
+        {camera.step && <StepList current={camera.step} active={connecting} />}
+        <ErrorCallout error={camera.error && !/cancel/i.test(camera.error.message) ? camera.error : null} />
+      </Card>
+
+      <OtherWays camera={camera} />
+    </div>
+  );
+}
+
+function StepList({ current, active }: { current: ConnectStep; active: boolean }) {
+  const currentIndex = current === 'connected' ? STEPS.length : STEPS.indexOf(current);
+  return (
+    <ol className="step-list">
+      {STEPS.map((step, index) => {
+        const state = index < currentIndex ? 'done' : index === currentIndex && active ? 'active' : 'todo';
+        return (
+          <li key={step} className={`step-${state}`}>
+            <span className="step-marker" aria-hidden="true" />
+            {STEP_LABELS[step]}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** For a phone that's already on the camera's Wi-Fi, or to look around with the demo. */
+function OtherWays({ camera }: { camera: CameraState }) {
   const [address, setAddress] = useState(DEFAULT_CAMERA_ADDRESS);
   const busy = camera.pending !== null;
 
@@ -12,55 +62,19 @@ export function CameraConnect({ camera }: { camera: CameraState }) {
   };
 
   return (
-    <div className="stack">
-      <Card
-        title="Connect to your dash cam over Wi-Fi"
-        description="Browse, play, download and delete footage straight from the camera's memory card."
-      >
-        <ol className="steps">
-          <li>
-            Get the camera's Wi-Fi name and password. Cameras with a screen show them under <strong>Wi-Fi</strong> or{' '}
-            <strong>Share Gallery</strong>. Screenless cameras such as the Mini 2 only hand them out over Bluetooth;
-            reading them from the <strong>Bluetooth</strong> tab is still being worked out.
-          </li>
-          <li>Join that network from this computer, then connect below. Most cameras live at {DEFAULT_CAMERA_ADDRESS}.</li>
-          <li>
-            If the camera is already on your home Wi-Fi, use <strong>Find cameras</strong> instead. No hotspot needed.
-          </li>
-        </ol>
-
-        <form className="inline-form" onSubmit={submit}>
-          <label className="grow">
-            Camera address
-            <input value={address} onChange={(event) => setAddress(event.target.value)} spellCheck={false} required />
-          </label>
-          <button type="submit" disabled={busy}>
-            {camera.pending === 'connect' ? 'Connecting…' : 'Connect'}
-          </button>
-          <button type="button" className="secondary" onClick={camera.discover} disabled={busy}>
-            {camera.pending === 'discover' ? 'Searching…' : 'Find cameras'}
-          </button>
-          <button type="button" className="secondary" onClick={camera.connectDemo} disabled={busy}>
-            Demo camera
-          </button>
-        </form>
-
-        {camera.discovered?.length === 0 && (
-          <p className="muted small">No cameras answered. Check that this computer and the camera share a network.</p>
-        )}
-        {camera.discovered && camera.discovered.length > 0 && (
-          <ul className="found-list">
-            {camera.discovered.map((found) => (
-              <li key={found.address}>
-                <button className="secondary" onClick={() => camera.connect(`${found.address}:${found.port}`)} disabled={busy}>
-                  {found.name} <span className="muted">{found.address}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <ErrorCallout error={camera.error} />
-      </Card>
-    </div>
+    <Card title="Other ways to connect" description="Already on the camera's Wi-Fi, or want to look around first?">
+      <form className="inline-form" onSubmit={submit}>
+        <label className="grow">
+          Camera address
+          <input value={address} onChange={(event) => setAddress(event.target.value)} spellCheck={false} required />
+        </label>
+        <button type="submit" className="secondary" disabled={busy}>
+          {camera.pending === 'connect' ? 'Connecting…' : 'Connect by address'}
+        </button>
+        <button type="button" className="secondary" onClick={camera.connectDemo} disabled={busy}>
+          Demo camera
+        </button>
+      </form>
+    </Card>
   );
 }

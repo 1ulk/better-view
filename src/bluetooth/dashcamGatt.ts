@@ -14,6 +14,12 @@
  * `MultiExposureValue` exist but their UUIDs aren't spelled out as strings.
  */
 
+/**
+ * Garmin's Bluetooth SIG-assigned 16-bit service (0xFE1F). Dash cams advertise
+ * it, which is how the device picker finds them.
+ */
+export const GARMIN_ADVERTISED_SERVICE = '0000fe1f-0000-1000-8000-00805f9b34fb';
+
 /** ABD2xxxx-81B1-4429-BC15-EB4869827151 for a 16-bit id. */
 export function garminUuid(shortId: number): string {
   return `abd2${shortId.toString(16).padStart(4, '0')}-81b1-4429-bc15-eb4869827151`;
@@ -124,11 +130,3 @@ export const DASHCAM_GATT: readonly DashcamService[] = [
 
 /** Every dash cam service UUID, for the browser's `optionalServices`. */
 export const DASHCAM_SERVICE_UUIDS: readonly string[] = DASHCAM_GATT.map((entry) => entry.uuid);
-
-/** uuid → "Service name" or "Service name: Characteristic name". */
-export const DASHCAM_NAMES: ReadonlyMap<string, string> = new Map(
-  DASHCAM_GATT.flatMap((entry) => [
-    [entry.uuid, `Dash cam: ${entry.name}`] as const,
-    ...entry.characteristics.map((characteristic) => [characteristic.uuid, characteristic.name] as const),
-  ]),
-);

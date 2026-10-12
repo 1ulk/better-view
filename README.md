@@ -1,73 +1,58 @@
 # Dash Cam
 
-A small, fast web app for Garmin dash cams, built by reverse engineering the Garmin Drive Android app.
+An Android app for Garmin dash cams, built by reverse engineering the Garmin Drive app. One tap does what Garmin Drive makes painful:
 
-- **Footage** — browse clips and photos on the camera's card, grouped by day; play, download and delete them; save the current clip; take a photo.
-- **Settings** — every setting the camera reports, editable in place.
-- **Find cameras** — cameras on your home Wi-Fi are found automatically over mDNS, so you don't have to join the camera's hotspot.
-- **Bluetooth** — an explorer for the camera's Bluetooth services. It's being used to map the dash cam's characteristics; once that's done it becomes one-click setup (turn on the camera's Wi-Fi, read its hotspot password).
+1. finds the camera over Bluetooth (pairing if needed),
+2. reads its Wi-Fi hotspot name and password and switches the hotspot on,
+3. joins the hotspot for this app only (the rest of the phone stays on mobile data),
+4. shows your footage: grouped by day, playable, deletable, plus save-clip, take-photo and camera settings.
 
-## Run it
+The Bluetooth and Wi-Fi details were worked out on a Dash Cam Mini 2. Other Garmin dash cams appear to use the same Bluetooth services and Wi-Fi API.
+
+## Build and install
+
+Needs Node 20+, Java 21 and the Android SDK (platform 36).
 
 ```sh
 npm install
-npm run dev        # http://localhost:5173
+npm run android            # web build → Capacitor sync → Gradle → app-debug.apk
+npm run android:install    # adb install onto a phone with USB debugging on
 ```
 
-Then either:
+The APK ends up at `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-1. join the camera's Wi-Fi (open **Wi-Fi** / **Share Gallery** on the camera; it shows the network name and password) and press **Connect** — the camera is usually at `192.168.0.1`, or
-2. if the camera is already on your network, press **Find cameras**, or
-3. press **Demo camera** to try everything without a camera.
+## Develop
 
-Use Chrome or Edge for the Bluetooth tab; footage works in any browser. Browsers only allow Bluetooth on `https://` pages or `localhost`, so to use it from a phone run `npm run dev:lan` and accept the certificate warning once. iPhones have no Web Bluetooth in any browser except third-party ones such as Bluefy.
+```sh
+npm run dev        # the UI in a desktop browser, at http://localhost:5173
+npm test           # all tests (Vitest)
+npm run typecheck
+```
 
-> The app must be served by its own dev/preview server (`npm run dev` or `npm run build && npm run preview`), because that server also runs the small camera proxy described below. A static host won't work.
-
-## Scripts
-
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Dev server with the camera proxy, on this computer only |
-| `npm run dev:lan` | Same, over HTTPS on the local network so phones can use Bluetooth (self-signed certificate) |
-| `npm test` | All tests (Vitest) |
-| `npm run typecheck` | TypeScript, strict mode |
-| `npm run build` / `npm run preview` | Production build, served with the proxy |
+A browser can't join Wi-Fi networks or talk to the camera directly (CORS), so in the browser use **Demo camera**: a simulated dash cam that answers the same API.
 
 ## How it fits together
 
-```
-browser ──POST /camera/192.168.0.1/virb──▶ server/cameraProxy.ts ──▶ camera (VIRB JSON API)
-        ──GET  /camera/discover─────────▶ server/mdns.ts ──multicast──▶ cameras on the LAN
-        ──Web Bluetooth─────────────────────────────────────────────▶ camera (GATT)
-```
-
-Browsers can't read replies from the camera directly (it sends no CORS headers), so a tiny proxy in the Vite server forwards requests. It only forwards to private-network addresses (`10.*`, `172.16–31.*`, `192.168.*`, `169.254.*`, `*.local`), passes byte ranges through so video seeking works, and nothing else.
-
-```
+```text
 src/
-  camera/          VIRB protocol: command builders, reply parsing, client, simulated camera, media helpers
-  bluetooth/       Dash cam UUIDs and the GATT explorer
-  ui/              React components (App, camera/*, BluetoothExplorer, shared building blocks)
-  util/            Small helpers (timeouts)
-server/            Camera proxy and mDNS discovery (Vite plugin, runs in Node)
-docs/PROTOCOL.md   What was learned from the APK, with evidence
+  bluetooth/   Dash cam GATT map (dashcamGatt), hotspot details (cameraWifi), connecting (cameraBluetooth)
+  camera/      Connect flow, VIRB client and protocol, simulated camera, media helpers
+  platform/    What only the Android app can do (joining the camera's Wi-Fi)
+  ui/          React components
+android/       Capacitor's Android project; app/src/main/java/.../CameraWifiPlugin.java joins the hotspot
+docs/PROTOCOL.md   Everything learned from the APK, with evidence
 ```
 
-The protocol and server modules start with a comment saying what they do and where their facts come from.
-
-## Tests
-
-`npm test` runs unit tests for the protocol parsing, the proxy (against a real local HTTP server), mDNS packet parsing, and UI tests that drive the whole app against the simulated camera through the DOM.
+The app is the same React code in both places: Capacitor packages it into the APK and adds native Bluetooth, native HTTP (no CORS) and the Wi-Fi plugin.
 
 ## Reverse engineering
 
-See [docs/PROTOCOL.md](docs/PROTOCOL.md) for everything recovered so far and what is still unconfirmed. To reproduce the decompiled output (kept out of git, in `decompiled/`):
+See [docs/PROTOCOL.md](docs/PROTOCOL.md). To reproduce the decompiled output (kept out of git, in `decompiled/`):
 
 ```sh
 unzip <garmin-drive>.apkm -d decompiled/apkm
-jadx -d decompiled/jadx decompiled/apkm/base.apk                       # Java side
-unzip decompiled/apkm/split_config.arm64_v8a.apk 'lib/*' -d decompiled/native   # native libgecko.so
+jadx -d decompiled/jadx decompiled/apkm/base.apk                                 # Java side
+unzip decompiled/apkm/split_config.arm64_v8a.apk 'lib/*' -d decompiled/native    # native libgecko.so
 ```
 
 The native library only ships in the **arm64-v8a** APKM variant, not the "noarch" one.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromHex } from './gattExplorer';
+import { fromHex } from '../../tests/hex';
 import { parseNetworkInfo, parseNetworkMemberInfo } from './cameraWifi';
 
 // Synthetic network entries in the documented layout; no real camera identifiers.

@@ -16,7 +16,6 @@
  * Wi-Fi on (ABD23121) is one byte: 0 = off, 1 = on.
  */
 import { garminUuid } from './dashcamGatt';
-import { queueGattOperation } from './gattExplorer';
 
 export const NETWORK_SERVICE = garminUuid(0x3150);
 export const NETWORK_INFO_CHARACTERISTIC = garminUuid(0x3151);
@@ -59,32 +58,32 @@ export interface CameraWifiState {
   wifiOn?: boolean;
 }
 
+/**
+ * The two GATT operations the Wi-Fi steps need. Implemented over the native
+ * Bluetooth plugin in the app and over Web Bluetooth in the browser.
+ */
+export interface GattAccess {
+  read(service: string, characteristic: string): Promise<DataView>;
+  write(service: string, characteristic: string, value: Uint8Array): Promise<void>;
+}
+
 const bytesOf = (view: DataView) => new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
 
 /** Read everything Wi-Fi related from a connected, paired camera. */
-export async function readCameraWifi(server: BluetoothRemoteGATTServer): Promise<CameraWifiState> {
-  const network = await server.getPrimaryService(NETWORK_SERVICE);
-  const info = await network.getCharacteristic(NETWORK_INFO_CHARACTERISTIC);
+export async function readCameraWifi(gatt: GattAccess): Promise<CameraWifiState> {
   const state: CameraWifiState = {
-    network: parseNetworkInfo(bytesOf(await queueGattOperation(() => info.readValue()))),
+    network: parseNetworkInfo(bytesOf(await gatt.read(NETWORK_SERVICE, NETWORK_INFO_CHARACTERISTIC))),
     linkedCameras: [],
   };
-
-  const members = await network.getCharacteristic(NETWORK_MEMBER_INFO_CHARACTERISTIC).catch(() => undefined);
-  if (members) state.linkedCameras = parseNetworkMemberInfo(bytesOf(await queueGattOperation(() => members.readValue())));
-
-  const wifiOn = await wifiOnCharacteristic(server).catch(() => undefined);
-  if (wifiOn) state.wifiOn = bytesOf(await queueGattOperation(() => wifiOn.readValue()))[0] === 1;
+  // Older cameras may lack these; the network info above is what matters.
+  const members = await gatt.read(NETWORK_SERVICE, NETWORK_MEMBER_INFO_CHARACTERISTIC).catch(() => undefined);
+  if (members) state.linkedCameras = parseNetworkMemberInfo(bytesOf(members));
+  const wifiOn = await gatt.read(WIRELESS_SERVICE, WIFI_ON_CHARACTERISTIC).catch(() => undefined);
+  if (wifiOn) state.wifiOn = bytesOf(wifiOn)[0] === 1;
   return state;
 }
 
 /** Switch the camera's Wi-Fi hotspot on or off. */
-export async function setCameraWifi(server: BluetoothRemoteGATTServer, on: boolean): Promise<void> {
-  const characteristic = await wifiOnCharacteristic(server);
-  await queueGattOperation(() => characteristic.writeValueWithResponse(Uint8Array.of(on ? 1 : 0)));
-}
-
-async function wifiOnCharacteristic(server: BluetoothRemoteGATTServer) {
-  const wireless = await server.getPrimaryService(WIRELESS_SERVICE);
-  return wireless.getCharacteristic(WIFI_ON_CHARACTERISTIC);
+export function setCameraWifi(gatt: GattAccess, on: boolean): Promise<void> {
+  return gatt.write(WIRELESS_SERVICE, WIFI_ON_CHARACTERISTIC, Uint8Array.of(on ? 1 : 0));
 }

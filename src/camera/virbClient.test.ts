@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSimulatedCamera } from './simulatedCamera';
-import { httpTransport, proxiedMediaUrl, VirbClient } from './virbClient';
+import { httpTransport, VirbClient } from './virbClient';
 import { humanizeFeatureName, parseDeviceInfo, parseFeatures, parseMediaList, VirbCommandError } from './virbProtocol';
 
 describe('parsing camera replies', () => {
@@ -37,19 +37,11 @@ describe('parsing camera replies', () => {
   });
 });
 
-describe('proxiedMediaUrl', () => {
-  it('routes camera URLs through the local proxy', () => {
-    expect(proxiedMediaUrl('http://192.168.0.1:80/DCIM/a.MP4', '192.168.0.1')).toBe('/camera/192.168.0.1:80/DCIM/a.MP4');
-    expect(proxiedMediaUrl('/DCIM/a.MP4', '192.168.0.1')).toBe('/camera/192.168.0.1/DCIM/a.MP4');
-    expect(proxiedMediaUrl('data:image/svg+xml,x', '192.168.0.1')).toBe('data:image/svg+xml,x');
-  });
-});
-
 describe('httpTransport', () => {
-  it('POSTs the command as JSON to /camera/<host>/virb', async () => {
+  it('POSTs the command as JSON to http://<camera>/virb', async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ result: 1 })));
     await httpTransport('192.168.0.1', { fetch })({ command: 'status' });
-    expect(fetch).toHaveBeenCalledWith('/camera/192.168.0.1/virb', expect.objectContaining({ method: 'POST', body: '{"command":"status"}' }));
+    expect(fetch).toHaveBeenCalledWith('http://192.168.0.1/virb', expect.objectContaining({ method: 'POST', body: '{"command":"status"}' }));
   });
 
   it('turns HTTP errors into readable messages', async () => {
@@ -79,11 +71,10 @@ describe('VirbClient against the simulated camera', () => {
     await expect(client.updateFeature('videoResolution', '8k')).rejects.toBeInstanceOf(VirbCommandError);
   });
 
-  it('deletes by the camera URL even when display URLs are rewritten', async () => {
+  it('deletes by the camera URL', async () => {
     const camera = createSimulatedCamera();
-    const client = new VirbClient(camera.transport, (url) => proxiedMediaUrl(url, '192.168.0.1'));
+    const client = new VirbClient(camera.transport);
     const [first] = await client.mediaList();
-    expect(first!.url.startsWith('/camera/')).toBe(true);
     await client.deleteMedia([first!]);
     expect(camera.received.at(-1)).toEqual({ command: 'deleteFile', files: [first!.id] });
     expect((await client.mediaList()).some((item) => item.id === first!.id)).toBe(false);

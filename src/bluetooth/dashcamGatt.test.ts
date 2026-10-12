@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DASHCAM_GATT, DASHCAM_NAMES, DASHCAM_SERVICE_UUIDS, garminUuid } from './dashcamGatt';
+import { DASHCAM_GATT, DASHCAM_SERVICE_UUIDS, garminUuid } from './dashcamGatt';
 
 describe('dash cam GATT table', () => {
   it('builds Garmin UUIDs from 16-bit ids', () => {
@@ -26,6 +26,5 @@ describe('dash cam GATT table', () => {
   it('has no duplicate UUIDs', () => {
     const all = DASHCAM_GATT.flatMap((service) => [service.uuid, ...service.characteristics.map((c) => c.uuid)]);
     expect(new Set(all).size).toBe(all.length);
-    expect(DASHCAM_NAMES.size).toBe(all.length);
   });
 });

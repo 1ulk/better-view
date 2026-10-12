@@ -75,8 +75,7 @@ p {
   margin: 0;
 }
 
-code,
-.mono {
+code {
   font-family: var(--mono);
   font-size: 12.5px;
 }
@@ -325,11 +324,6 @@ button.danger:hover:not(:disabled) {
   gap: 6px;
 }
 
-.callout.warning {
-  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
-  background: color-mix(in srgb, var(--warn) 9%, var(--surface));
-}
-
 .callout.error {
   border-color: color-mix(in srgb, var(--error) 45%, transparent);
   background: color-mix(in srgb, var(--error) 9%, var(--surface));
@@ -379,22 +373,6 @@ button.danger:hover:not(:disabled) {
 
 /* ─── Small shared pieces ───────────────────────────────────────────────────── */
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.chip {
-  font-family: var(--mono);
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  color: var(--muted);
-}
-
 .inline-toggle {
   display: inline-flex;
   gap: 6px;
@@ -410,152 +388,6 @@ button.danger:hover:not(:disabled) {
 .empty {
   padding: 24px;
   text-align: center;
-}
-
-.hex {
-  margin: 0;
-  padding: 10px 12px;
-  background: var(--surface-raised);
-  border-radius: var(--radius-small);
-  white-space: pre-wrap;
-  word-break: break-all;
-  line-height: 1.6;
-}
-
-/* ─── Bluetooth explorer ────────────────────────────────────────────────────── */
-
-.characteristics {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.characteristic {
-  padding: 12px;
-  border-radius: var(--radius-small);
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.characteristic-heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.hex-input {
-  flex: 1;
-  min-width: 160px;
-}
-
-/* ─── Camera Wi-Fi ─────────────────────────────────────────────────────────── */
-
-.camera-wifi {
-  border-color: var(--accent);
-}
-
-.wifi-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-}
-
-.wifi-status.on {
-  color: var(--ok);
-}
-
-.wifi-status.on .status-dot {
-  background: var(--ok);
-}
-
-.network-details {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.network-details > div {
-  display: grid;
-  grid-template-columns: 90px 1fr;
-  align-items: center;
-  gap: 12px;
-}
-
-.network-details dt {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.network-details dd {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 16px;
-}
-
-.small-button {
-  padding: 3px 10px;
-  font-size: 13px;
-}
-
-.subheading {
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-/* ─── Bluetooth scanner ─────────────────────────────────────────────────────── */
-
-.scan-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.scan-item {
-  padding: 12px;
-  border-radius: var(--radius-small);
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.scan-item.garmin {
-  border-color: var(--accent);
-}
-
-.scan-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.scan-heading strong {
-  margin-right: 8px;
-}
-
-.chip.accent {
-  color: var(--accent);
-  border-color: var(--accent);
 }
 
 /* ─── Camera: connect ───────────────────────────────────────────────────────── */
@@ -593,13 +425,54 @@ button.danger:hover:not(:disabled) {
   min-width: 180px;
 }
 
-.found-list {
+.step-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
+}
+
+.step-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.step-marker {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  flex: none;
+}
+
+.step-done {
+  color: var(--text);
+}
+
+.step-done .step-marker {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.step-active {
+  color: var(--text);
+  font-weight: 550;
+}
+
+.step-active .step-marker {
+  border-color: var(--accent);
+  border-top-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ─── Camera: footage ───────────────────────────────────────────────────────── */

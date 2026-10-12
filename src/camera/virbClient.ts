@@ -19,11 +19,7 @@ import {
 export type VirbTransport = (command: VirbCommand) => Promise<unknown>;
 
 export class VirbClient {
-  constructor(
-    private readonly transport: VirbTransport,
-    /** Rewrites the URLs the camera hands out so the browser can load them. */
-    private readonly resolveMediaUrl: (url: string) => string = (url) => url,
-  ) {}
+  constructor(private readonly transport: VirbTransport) {}
 
   async deviceInfo(): Promise<CameraInfo> {
     return parseDeviceInfo(await this.call(commands.deviceInfo()));
@@ -37,14 +33,7 @@ export class VirbClient {
   /** Every photo and video on the card, newest first. */
   async mediaList(): Promise<CameraMediaItem[]> {
     const items = parseMediaList(await this.call(commands.mediaList()));
-    return items
-      .map((item) => ({
-        ...item,
-        url: this.resolveMediaUrl(item.url),
-        thumbnailUrl: item.thumbnailUrl && this.resolveMediaUrl(item.thumbnailUrl),
-        lowResUrl: item.lowResUrl && this.resolveMediaUrl(item.lowResUrl),
-      }))
-      .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
+    return items.sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
   }
 
   async features(): Promise<CameraFeature[]> {
@@ -57,7 +46,7 @@ export class VirbClient {
     return this.features();
   }
 
-  /** Delete items by the camera's own URLs (`id`), not the proxied ones. */
+  /** Delete items by the camera's own URLs (`id`). */
   async deleteMedia(items: CameraMediaItem[]): Promise<void> {
     await this.call(commands.deleteFiles(items.map((item) => item.id)));
   }
@@ -76,17 +65,20 @@ export class VirbClient {
 }
 
 export interface HttpTransportOptions {
-  /** Where the dev server mounts the camera proxy (see server/cameraProxy.ts). */
-  proxyBase?: string;
   timeoutMs?: number;
   fetch?: typeof fetch;
 }
 
-/** Talk to a real camera through the local proxy: POST /camera/<host>/virb. */
+/**
+ * Talk to a real camera: POST http://<host>/virb. In the Android app this goes
+ * through Capacitor's native HTTP, which a browser page couldn't do (CORS).
+ */
 export function httpTransport(host: string, options: HttpTransportOptions = {}): VirbTransport {
-  const { proxyBase = '/camera', timeoutMs = 10_000, fetch: fetchImpl = fetch } = options;
+  // Look `fetch` up per call: Capacitor swaps in its native version at startup.
+  const { timeoutMs = 10_000, fetch: fetchImpl = (...args) => fetch(...args) } = options;
+  const endpoint = `http://${host}/virb`;
   return async (command) => {
-    const request = fetchImpl(`${proxyBase}/${host}/virb`, {
+    const request = fetchImpl(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(command),
@@ -95,16 +87,4 @@ export function httpTransport(host: string, options: HttpTransportOptions = {}):
     if (!response.ok) throw new Error(`The camera at ${host} answered with HTTP ${response.status}`);
     return response.json();
   };
-}
-
-/**
- * Route a camera media URL through the proxy so it loads from our own origin
- * (needed for downloads, and for cameras that don't send CORS headers).
- * `http://192.168.0.1:80/DCIM/a.mp4` → `/camera/192.168.0.1:80/DCIM/a.mp4`.
- */
-export function proxiedMediaUrl(url: string, cameraHost: string, proxyBase = '/camera'): string {
-  if (url.startsWith('/')) return `${proxyBase}/${cameraHost}${url}`;
-  const match = /^https?:\/\/([^/]+)(\/.*)?$/i.exec(url);
-  if (!match) return url; // data:, blob:, demo URLs: leave alone
-  return `${proxyBase}/${match[1]}${match[2] ?? '/'}`;
 }

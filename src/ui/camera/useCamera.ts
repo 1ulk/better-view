@@ -1,11 +1,14 @@
 /**
- * React state for the dash cam's Wi-Fi side: which camera we're talking to,
- * its media list, and the actions you can take on it.
+ * React state for the camera: connecting (Bluetooth + Wi-Fi in the app, by
+ * address, or to the demo), its media list, and the actions you can take on it.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { connectCameraBluetooth, type CameraBluetooth } from '../../bluetooth/cameraBluetooth';
+import { runConnectFlow, type ConnectStep } from '../../camera/connectFlow';
 import { createSimulatedCamera } from '../../camera/simulatedCamera';
-import { httpTransport, proxiedMediaUrl, VirbClient } from '../../camera/virbClient';
+import { httpTransport, VirbClient } from '../../camera/virbClient';
 import type { CameraInfo, CameraMediaItem } from '../../camera/virbProtocol';
+import { CameraWifi, isNativeApp } from '../../platform/nativeApp';
 import { useAsyncAction } from '../shared';
 
 export interface CameraConnection {
@@ -16,52 +19,57 @@ export interface CameraConnection {
   isDemo: boolean;
 }
 
-export interface DiscoveredCamera {
-  name: string;
-  address: string;
-  port: number;
-}
-
-type CameraAction = 'connect' | 'discover' | 'refresh' | 'save' | 'snap' | 'delete';
+type CameraAction = 'connect' | 'bluetooth' | 'refresh' | 'save' | 'snap' | 'delete';
 
 export const DEFAULT_CAMERA_ADDRESS = '192.168.0.1';
+/** Where Garmin cameras put themselves on their own hotspot (both appear in the app). */
+const HOTSPOT_ADDRESSES = ['192.168.0.1', '192.168.1.1'];
+
+const clientFor = (host: string) => new VirbClient(httpTransport(host));
 
 export function useCamera() {
   const [connection, setConnection] = useState<CameraConnection | null>(null);
   const [media, setMedia] = useState<CameraMediaItem[]>([]);
-  const [discovered, setDiscovered] = useState<DiscoveredCamera[] | null>(null);
+  const [step, setStep] = useState<ConnectStep | null>(null);
+  const bluetooth = useRef<CameraBluetooth | null>(null);
   const action = useAsyncAction<CameraAction>();
   const { run } = action;
 
-  const open = useCallback(
-    (client: VirbClient, address: string, isDemo: boolean) =>
-      run('connect', async () => {
-        const info = await client.deviceInfo();
-        setMedia(await client.mediaList());
-        setConnection({ client, info, address, isDemo });
-      }),
-    [run],
-  );
+  /** Connect to a camera's footage API; throws if it doesn't answer. */
+  const openCamera = useCallback(async (client: VirbClient, address: string, isDemo: boolean) => {
+    const info = await client.deviceInfo();
+    setMedia(await client.mediaList());
+    setConnection({ client, info, address, isDemo });
+  }, []);
 
   const connect = useCallback(
-    (address: string) => {
-      const host = address.trim();
-      return open(new VirbClient(httpTransport(host), (url) => proxiedMediaUrl(url, host)), host, false);
-    },
-    [open],
+    (address: string) => run('connect', () => openCamera(clientFor(address.trim()), address.trim(), false)),
+    [openCamera, run],
   );
 
-  const connectDemo = useCallback(() => open(new VirbClient(createSimulatedCamera().transport), 'demo', true), [open]);
+  const connectDemo = useCallback(
+    () => run('connect', () => openCamera(new VirbClient(createSimulatedCamera().transport), 'demo', true)),
+    [openCamera, run],
+  );
 
-  /** Ask the local server to look for cameras over mDNS (`_garmin-virb._tcp`). */
-  const discover = useCallback(
+  /** The whole thing: Bluetooth → hotspot details → join hotspot → footage. Android app only. */
+  const connectWithBluetooth = useCallback(
     () =>
-      run('discover', async () => {
-        const response = await fetch('/camera/discover');
-        if (!response.ok) throw new Error('Camera search failed');
-        setDiscovered(((await response.json()) as { cameras: DiscoveredCamera[] }).cameras);
+      run('bluetooth', async () => {
+        try {
+          const result = await runConnectFlow({
+            connectBluetooth: () => connectCameraBluetooth(() => (bluetooth.current = null)),
+            joinWifi: (network) => CameraWifi.connect(network),
+            openFootage: () => firstAnswering(HOTSPOT_ADDRESSES, (host) => openCamera(clientFor(host), host, false)),
+            onStep: setStep,
+          });
+          bluetooth.current = result.bluetooth;
+        } catch (error) {
+          setStep(null);
+          throw error;
+        }
       }),
-    [run],
+    [openCamera, run],
   );
 
   /** Run something against the camera, then reload the media list. */
@@ -75,25 +83,54 @@ export function useCamera() {
     [connection, run],
   );
 
+  const disconnect = useCallback(async () => {
+    setConnection(null);
+    setMedia([]);
+    setStep(null);
+    await bluetooth.current?.disconnect().catch(() => undefined);
+    bluetooth.current = null;
+    if (isNativeApp()) await CameraWifi.disconnect().catch(() => undefined);
+  }, []);
+
+  // In the app, notice when the camera's hotspot goes away (e.g. it timed out).
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    const listener = CameraWifi.addListener('lost', () => {
+      setConnection(null);
+      setStep(null);
+    });
+    return () => void listener.then((handle) => handle.remove());
+  }, []);
+
   return {
     connection,
     media,
-    discovered,
+    step,
     pending: action.pending,
     error: action.error,
     clearError: action.clearError,
     connect,
     connectDemo,
-    discover,
+    connectWithBluetooth,
     refresh: () => thenRefresh('refresh', async () => undefined),
     saveVideo: () => thenRefresh('save', (client) => client.saveVideo()),
     snapPicture: () => thenRefresh('snap', (client) => client.snapPicture()),
     deleteMedia: (items: CameraMediaItem[]) => thenRefresh('delete', (client) => client.deleteMedia(items)),
-    disconnect: () => {
-      setConnection(null);
-      setMedia([]);
-    },
+    disconnect,
   };
 }
 
 export type CameraState = ReturnType<typeof useCamera>;
+
+/** Try each address in turn; resolve with the first that works. */
+async function firstAnswering(addresses: string[], attempt: (address: string) => Promise<void>): Promise<void> {
+  let lastError: unknown;
+  for (const address of addresses) {
+    try {
+      return await attempt(address);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}

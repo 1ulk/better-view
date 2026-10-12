@@ -3,6 +3,7 @@ import {
   buildReport,
   exploreServices,
   fromHex,
+  GENERIC_ACCESS_SERVICE,
   hasWebBluetooth,
   pickBluetoothDevice,
   queueGattOperation,
@@ -105,7 +106,7 @@ export function BluetoothExplorer() {
 
       {!server && showScanner && <BluetoothScanner onConnect={connectToScanned} />}
 
-      {services?.length === 0 && <p className="callout">This device offers none of the Garmin services the app knows about.</p>}
+      {services && services.every((service) => service.uuid === GENERIC_ACCESS_SERVICE) && <PairingHint />}
       {services?.map((service) => (
         <Card key={service.uuid} title={service.name ?? 'Unknown service'} description={<span className="mono">{service.uuid}</span>}>
           <ul className="characteristics">
@@ -213,5 +214,19 @@ function CharacteristicRow({ item, values, onValue, readAllRequest }: Characteri
       <ErrorCallout error={error} />
       {values.length > 0 && <pre className="mono hex">{values.join('\n')}</pre>}
     </li>
+  );
+}
+
+/** Shown when a device only reveals Generic Access, which is what unpaired Garmin cameras do. */
+function PairingHint() {
+  return (
+    <div className="callout warning">
+      <strong>The camera is hiding its services because it isn't paired with this phone.</strong>
+      <p>
+        Garmin cameras only show their Bluetooth services to a paired phone (the official app pairs before anything
+        else), and web pages can't start pairing themselves. Pair it in the phone's Bluetooth settings, then connect
+        here again.
+      </p>
+    </div>
   );
 }

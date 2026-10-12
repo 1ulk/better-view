@@ -9,6 +9,7 @@ describe('describeUuid', () => {
     expect(describeUuid('3421AC37-338A-434C-818C-363EE67A3767')).toBe('Garmin Dash Cam (DriveCam)');
     expect(describeUuid(reverseUuidBytes('3421ac37-338a-434c-818c-363ee67a3767'))).toBe('Garmin Dash Cam (DriveCam), reversed');
     expect(describeUuid('0000180f-0000-1000-8000-00805f9b34fb')).toBe('Battery');
+    expect(describeUuid('0000FE1F-0000-1000-8000-00805F9B34FB')).toBe('Garmin (0xFE1F)');
     expect(describeUuid('6a4e3500-667b-11e3-949a-0800200c9a66')).toBe('Garmin service (purpose unknown)');
     expect(describeUuid('12345678-0000-0000-0000-000000000000')).toBeUndefined();
   });

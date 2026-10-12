@@ -11,6 +11,7 @@ import {
   cameraProductUuids,
   DASHCAM_SERVICE,
   dashcamCharacteristicId,
+  GARMIN_ADVERTISED_SERVICE,
   GARMIN_MULTILINK_SERVICE,
   reverseUuidBytes,
   UNIDENTIFIED_GARMIN_SERVICES,
@@ -29,8 +30,11 @@ export interface ExploredService {
   characteristics: ExploredCharacteristic[];
 }
 
+export const GENERIC_ACCESS_SERVICE = '00001800-0000-1000-8000-00805f9b34fb';
+
 const STANDARD_NAMES: Record<string, string> = {
-  '00001800-0000-1000-8000-00805f9b34fb': 'Generic Access',
+  [GENERIC_ACCESS_SERVICE]: 'Generic Access',
+  '00002a01-0000-1000-8000-00805f9b34fb': 'Appearance',
   '0000180a-0000-1000-8000-00805f9b34fb': 'Device Information',
   '0000180f-0000-1000-8000-00805f9b34fb': 'Battery',
   '00002a00-0000-1000-8000-00805f9b34fb': 'Device Name',
@@ -49,6 +53,7 @@ function buildNameTable(): Map<string, string> {
   names.set(DASHCAM_SERVICE, 'Garmin automotive multi-link service');
   for (const uuid of UNIDENTIFIED_GARMIN_SERVICES) names.set(uuid, 'Garmin service (purpose unknown)');
   names.set(GARMIN_MULTILINK_SERVICE, 'Garmin multi-link service');
+  names.set(GARMIN_ADVERTISED_SERVICE, 'Garmin (0xFE1F)');
   for (const product of CAMERA_PRODUCTS) {
     const label = `${product.description} (${product.codename})`;
     names.set(product.uuid, label);
@@ -89,7 +94,13 @@ export interface PickOptions {
 export async function pickBluetoothDevice({ name, extraServices = [] }: PickOptions = {}): Promise<BluetoothDevice> {
   if (!hasWebBluetooth()) throw new Error('This browser has no Web Bluetooth. Use Chrome or Edge on a computer or Android.');
   const optionalServices = [
-    ...new Set([...extraServices, DASHCAM_SERVICE, ...cameraProductUuids(), ...UNIDENTIFIED_GARMIN_SERVICES]),
+    ...new Set([
+      ...extraServices,
+      GARMIN_ADVERTISED_SERVICE,
+      DASHCAM_SERVICE,
+      ...cameraProductUuids(),
+      ...UNIDENTIFIED_GARMIN_SERVICES,
+    ]),
     ...STANDARD_SERVICES,
   ];
   return navigator.bluetooth.requestDevice(

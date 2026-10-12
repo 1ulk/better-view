@@ -31,6 +31,12 @@ export const CAMERA_PRODUCTS: readonly CameraProduct[] = [
   { codename: 'K9', description: 'Garmin camera', uuid: '6e781b34-9254-11f0-8de9-0242ac120002' },
 ];
 
+/**
+ * Garmin's Bluetooth SIG-assigned 16-bit service (0xFE1F). Dash cams advertise
+ * it, with service data, but only offer GATT services once paired.
+ */
+export const GARMIN_ADVERTISED_SERVICE = '0000fe1f-0000-1000-8000-00805f9b34fb';
+
 /** Garmin's automotive multi-link service. */
 export const DASHCAM_SERVICE = 'abd22800-81b1-4429-bc15-eb4869827151';
 

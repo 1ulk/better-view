@@ -1,0 +1,68 @@
+/** Presentation helpers for the media browser: filtering, grouping and formatting. */
+import type { CameraMediaItem, MediaKind } from './virbProtocol';
+
+export type MediaFilter = 'all' | 'video' | 'photo' | 'saved';
+
+export function filterMedia(items: CameraMediaItem[], filter: MediaFilter): CameraMediaItem[] {
+  switch (filter) {
+    case 'all':
+      return items;
+    case 'saved':
+      return items.filter((item) => item.favorite);
+    default:
+      return items.filter((item) => item.kind === (filter satisfies MediaKind));
+  }
+}
+
+export interface MediaDay {
+  key: string;
+  label: string;
+  items: CameraMediaItem[];
+}
+
+function dayKey(date: Date): string {
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+}
+
+/** Group (already sorted) items by calendar day: "Today", "Yesterday", then dates. */
+export function groupByDay(items: CameraMediaItem[], now: Date = new Date()): MediaDay[] {
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const labels = new Map([
+    [dayKey(now), 'Today'],
+    [dayKey(yesterday), 'Yesterday'],
+  ]);
+  const longDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  const days = new Map<string, MediaDay>();
+  for (const item of items) {
+    const key = item.date ? dayKey(item.date) : 'undated';
+    if (!days.has(key)) {
+      const label = item.date ? (labels.get(key) ?? longDate.format(item.date)) : 'Unknown date';
+      days.set(key, { key, label, items: [] });
+    }
+    days.get(key)!.items.push(item);
+  }
+  return [...days.values()];
+}
+
+/** 75 → "1:15", 3725 → "1:02:05". */
+export function formatDuration(seconds: number): string {
+  const whole = Math.round(seconds);
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const secs = String(whole % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}` : `${minutes}:${secs}`;
+}
+
+/** 112000000 → "112 MB". */
+export function formatBytes(bytes: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit++;
+  }
+  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}

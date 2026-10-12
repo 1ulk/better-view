@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.tsbuildinfo
+# Decompiled APK output is large and reproducible (see README).
+decompiled/
+*.apkm

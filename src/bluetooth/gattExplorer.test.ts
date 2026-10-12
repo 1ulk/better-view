@@ -4,7 +4,7 @@ import { characteristicProperties, describeUuid, fromHex, queueGattOperation, to
 
 describe('describeUuid', () => {
   it('names dash cam, product and standard UUIDs in any case', () => {
-    expect(describeUuid('ABD22800-81B1-4429-BC15-EB4869827151')).toBe('Garmin dash cam service');
+    expect(describeUuid('ABD22800-81B1-4429-BC15-EB4869827151')).toBe('Garmin automotive multi-link service');
     expect(describeUuid('abd2313f-81b1-4429-bc15-eb4869827151')).toBe('Dash cam characteristic 0x313F');
     expect(describeUuid('3421AC37-338A-434C-818C-363EE67A3767')).toBe('Garmin Dash Cam (DriveCam)');
     expect(describeUuid(reverseUuidBytes('3421ac37-338a-434c-818c-363ee67a3767'))).toBe('Garmin Dash Cam (DriveCam), reversed');

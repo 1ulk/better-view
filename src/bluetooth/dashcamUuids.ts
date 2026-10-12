@@ -4,8 +4,12 @@
  * - Product UUIDs: what cameras advertise so the app can tell them apart
  *   (from the `am2` enum in the Java code). The app also accepts each one with
  *   all 16 bytes reversed, because some firmware advertises it that way round.
- * - The dash cam GATT service and its ~80 characteristics (`ABD231xx`), from
- *   libgecko.so. They appear to carry one setting or feature each.
+ * - `ABD22800`: Garmin's "automotive multi-link" service, the same multi-link
+ *   transport Garmin uses on watches (`6A4E2800`) under an automotive UUID.
+ *   Named `multilink::cAutomotiveMultilinkBleServiceId` in libgecko.so.
+ * - `ABD2xxxx` UUIDs are built at runtime from 16-bit ids
+ *   ("ABD2" + id + "-81B1-4429-BC15-EB4869827151"); about 80 such ids
+ *   (`ABD231xx`) are spelled out in the library.
  */
 
 export interface CameraProduct {
@@ -27,7 +31,7 @@ export const CAMERA_PRODUCTS: readonly CameraProduct[] = [
   { codename: 'K9', description: 'Garmin camera', uuid: '6e781b34-9254-11f0-8de9-0242ac120002' },
 ];
 
-/** The dash cam's own GATT service. */
+/** Garmin's automotive multi-link service. */
 export const DASHCAM_SERVICE = 'abd22800-81b1-4429-bc15-eb4869827151';
 
 /** Dash cam characteristics look like abd231XX-81b1-4429-bc15-eb4869827151. */
@@ -50,6 +54,10 @@ export const UNIDENTIFIED_GARMIN_SERVICES: readonly string[] = [
   '5914fb69-9252-d098-e811-49a2eef8e1e2',
   'aa745be2-9025-4bf2-a318-91f3dba2999f',
   'b959dc84-d98d-4b9f-a2de-45b56998d09e',
+  'df154ada-aae2-11e8-a137-529269fb1459',
+  'df155034-aae2-11e8-a137-529269fb1459',
+  'df1552aa-aae2-11e8-a137-529269fb1459',
+  'df1554f8-aae2-11e8-a137-529269fb1459',
 ];
 
 /** Reverse all 16 bytes of a UUID string. */

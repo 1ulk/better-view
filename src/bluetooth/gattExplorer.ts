@@ -144,3 +144,21 @@ export function fromHex(text: string): Uint8Array {
   if (digits.length % 2 !== 0) throw new Error('Hex needs an even number of digits');
   return Uint8Array.from(digits.match(/../g) ?? [], (pair) => parseInt(pair, 16));
 }
+
+/** Values seen per characteristic UUID, newest last, as "hex   text" lines. */
+export type ValueLog = Record<string, string[]>;
+
+/** Plain-text dump of everything on screen, for pasting into a chat or bug report. */
+export function buildReport(deviceName: string | undefined, services: ExploredService[], values: ValueLog): string {
+  const lines = [`Device: ${deviceName ?? '(no name)'}`, `Captured: ${new Date().toISOString()}`, ''];
+  for (const service of services) {
+    lines.push(`Service ${service.uuid}  ${service.name ?? 'Unknown service'}`);
+    for (const characteristic of service.characteristics) {
+      const name = characteristic.name ?? 'Unknown characteristic';
+      lines.push(`  ${characteristic.uuid}  ${name}  [${characteristic.properties.join(', ')}]`);
+      for (const value of values[characteristic.uuid] ?? []) lines.push(`      ${value}`);
+    }
+    lines.push('');
+  }
+  return lines.join('\n');
+}

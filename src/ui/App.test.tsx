@@ -103,7 +103,7 @@ describe('footage', () => {
 
 describe('Bluetooth report', () => {
   it('lists services, characteristics and the values read', async () => {
-    const { buildReport } = await import('./BluetoothExplorer');
+    const { buildReport } = await import('../bluetooth/gattExplorer');
     const report = buildReport(
       'Dash Cam Mini 2',
       [

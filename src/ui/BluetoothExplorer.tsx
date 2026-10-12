@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  buildReport,
   exploreServices,
   fromHex,
   hasWebBluetooth,
@@ -10,14 +11,12 @@ import {
   toPrintable,
   type ExploredCharacteristic,
   type ExploredService,
+  type ValueLog,
 } from '../bluetooth/gattExplorer';
 import { servicesToRequest, type ScanResult } from '../bluetooth/scanner';
 import { BluetoothScanner } from './BluetoothScanner';
 import { sendReport } from './sendReport';
 import { Card, ErrorCallout, useAsyncAction } from './shared';
-
-/** Values seen per characteristic UUID, newest last, as "hex   text" lines. */
-type ValueLog = Record<string, string[]>;
 
 const MAX_VALUES_PER_CHARACTERISTIC = 20;
 
@@ -215,19 +214,4 @@ function CharacteristicRow({ item, values, onValue, readAllRequest }: Characteri
       {values.length > 0 && <pre className="mono hex">{values.join('\n')}</pre>}
     </li>
   );
-}
-
-/** Plain-text dump of everything on screen, for pasting into a chat or bug report. */
-export function buildReport(deviceName: string | undefined, services: ExploredService[], values: ValueLog): string {
-  const lines = [`Device: ${deviceName ?? '(no name)'}`, `Captured: ${new Date().toISOString()}`, ''];
-  for (const service of services) {
-    lines.push(`Service ${service.uuid}  ${service.name ?? 'Unknown service'}`);
-    for (const characteristic of service.characteristics) {
-      const name = characteristic.name ?? 'Unknown characteristic';
-      lines.push(`  ${characteristic.uuid}  ${name}  [${characteristic.properties.join(', ')}]`);
-      for (const value of values[characteristic.uuid] ?? []) lines.push(`      ${value}`);
-    }
-    lines.push('');
-  }
-  return lines.join('\n');
 }

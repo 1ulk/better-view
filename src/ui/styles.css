@@ -455,6 +455,47 @@ button.danger:hover:not(:disabled) {
   min-width: 160px;
 }
 
+/* ─── Bluetooth scanner ─────────────────────────────────────────────────────── */
+
+.scan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scan-item {
+  padding: 12px;
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scan-item.garmin {
+  border-color: var(--accent);
+}
+
+.scan-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.scan-heading strong {
+  margin-right: 8px;
+}
+
+.chip.accent {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 /* ─── Camera: connect ───────────────────────────────────────────────────────── */
 
 .steps {

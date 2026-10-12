@@ -78,13 +78,23 @@ export function characteristicProperties(properties: BluetoothCharacteristicProp
 
 export const hasWebBluetooth = (): boolean => typeof navigator !== 'undefined' && 'bluetooth' in navigator;
 
-/** Show the browser's device picker. Any device can be chosen; Garmin services are requested up front. */
-export async function pickBluetoothDevice(): Promise<BluetoothDevice> {
+export interface PickOptions {
+  /** Only offer devices with exactly this name (e.g. one picked from a scan). */
+  name?: string;
+  /** More service UUIDs to ask for, e.g. the ones a scan saw the device advertise. */
+  extraServices?: string[];
+}
+
+/** Show the browser's device picker. Garmin services, and any extras, are requested up front. */
+export async function pickBluetoothDevice({ name, extraServices = [] }: PickOptions = {}): Promise<BluetoothDevice> {
   if (!hasWebBluetooth()) throw new Error('This browser has no Web Bluetooth. Use Chrome or Edge on a computer or Android.');
-  return navigator.bluetooth.requestDevice({
-    acceptAllDevices: true,
-    optionalServices: [DASHCAM_SERVICE, ...cameraProductUuids(), ...UNIDENTIFIED_GARMIN_SERVICES, ...STANDARD_SERVICES],
-  });
+  const optionalServices = [
+    ...new Set([...extraServices, DASHCAM_SERVICE, ...cameraProductUuids(), ...UNIDENTIFIED_GARMIN_SERVICES]),
+    ...STANDARD_SERVICES,
+  ];
+  return navigator.bluetooth.requestDevice(
+    name ? { filters: [{ name }], optionalServices } : { acceptAllDevices: true, optionalServices },
+  );
 }
 
 export async function exploreServices(server: BluetoothRemoteGATTServer): Promise<ExploredService[]> {

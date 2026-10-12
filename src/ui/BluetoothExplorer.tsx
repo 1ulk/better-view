@@ -6,10 +6,14 @@ import {
   pickBluetoothDevice,
   queueGattOperation,
   toHex,
+  type PickOptions,
   toPrintable,
   type ExploredCharacteristic,
   type ExploredService,
 } from '../bluetooth/gattExplorer';
+import { servicesToRequest, type ScanResult } from '../bluetooth/scanner';
+import { BluetoothScanner } from './BluetoothScanner';
+import { sendReport } from './sendReport';
 import { Card, ErrorCallout, useAsyncAction } from './shared';
 
 /** Values seen per characteristic UUID, newest last, as "hex   text" lines. */
@@ -27,18 +31,24 @@ export function BluetoothExplorer() {
   const [services, setServices] = useState<ExploredService[] | null>(null);
   const [values, setValues] = useState<ValueLog>({});
   const [sentAs, setSentAs] = useState<string | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
   /** Bumped by "Read all"; every readable row reads when it changes. */
   const [readAllRequest, setReadAllRequest] = useState(0);
   const { pending, error, run } = useAsyncAction<'connect' | 'send'>();
 
-  const connect = () =>
+  const connect = (options?: PickOptions) =>
     run('connect', async () => {
-      const device = await pickBluetoothDevice();
+      const device = await pickBluetoothDevice(options);
       const connected = await device.gatt!.connect();
       setServices(await exploreServices(connected));
       setValues({});
       setServer(connected);
+      setShowScanner(false);
     });
+
+  /** Reconnect to a scanned device, asking for every UUID it advertised. */
+  const connectToScanned = (result: ScanResult) =>
+    connect({ name: result.name, extraServices: servicesToRequest(result) });
 
   const disconnect = () => {
     server?.disconnect();
@@ -53,16 +63,8 @@ export function BluetoothExplorer() {
   }, []);
 
   /** Save the report on the computer running the server, so it can be read there. */
-  const sendReport = () =>
-    run('send', async () => {
-      const response = await fetch('/reports?kind=bluetooth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
-        body: buildReport(server?.device.name, services ?? [], values),
-      });
-      if (!response.ok) throw new Error(`The computer didn't accept the report (HTTP ${response.status})`);
-      setSentAs(((await response.json()) as { file: string }).file);
-    });
+  const sendExplorerReport = () =>
+    run('send', async () => setSentAs(await sendReport('bluetooth', buildReport(server?.device.name, services ?? [], values))));
 
   // Drop the connection when leaving this screen.
   useEffect(() => () => server?.disconnect(), [server]);
@@ -76,7 +78,7 @@ export function BluetoothExplorer() {
           server ? (
             <>
               <button onClick={() => setReadAllRequest((count) => count + 1)}>Read all</button>
-              <button className="secondary" onClick={sendReport} disabled={pending === 'send'}>
+              <button className="secondary" onClick={sendExplorerReport} disabled={pending === 'send'}>
                 {pending === 'send' ? 'Sending…' : 'Send to computer'}
               </button>
               <button className="secondary" onClick={disconnect}>
@@ -84,9 +86,14 @@ export function BluetoothExplorer() {
               </button>
             </>
           ) : (
-            <button onClick={connect} disabled={pending !== null || !hasWebBluetooth()}>
-              {pending === 'connect' ? 'Connecting…' : 'Pick a device'}
-            </button>
+            <>
+              <button onClick={() => setShowScanner(true)} disabled={showScanner || !hasWebBluetooth()}>
+                Scan nearby
+              </button>
+              <button className="secondary" onClick={() => connect()} disabled={pending !== null || !hasWebBluetooth()}>
+                {pending === 'connect' ? 'Connecting…' : 'Pick a device'}
+              </button>
+            </>
           )
         }
       >
@@ -96,6 +103,8 @@ export function BluetoothExplorer() {
         {sentAs && <p className="muted small">Saved on the computer as reports/{sentAs}</p>}
         <ErrorCallout error={error && !/cancel/i.test(error.message) ? error : null} />
       </Card>
+
+      {!server && showScanner && <BluetoothScanner onConnect={connectToScanned} />}
 
       {services?.length === 0 && <p className="callout">This device offers none of the Garmin services the app knows about.</p>}
       {services?.map((service) => (

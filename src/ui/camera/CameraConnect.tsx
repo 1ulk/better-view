@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { STEP_LABELS, type ConnectStep } from '../../camera/connectFlow';
+import { rememberedCamera } from '../../bluetooth/cameraBluetooth';
 import { isNativeApp } from '../../platform/nativeApp';
 import { Card, ErrorCallout } from '../shared';
 import { DEFAULT_CAMERA_ADDRESS, type CameraState } from './useCamera';
@@ -9,6 +10,7 @@ const STEPS: ConnectStep[] = ['finding', 'reading', 'switching-on', 'joining', '
 export function CameraConnect({ camera }: { camera: CameraState }) {
   const native = isNativeApp();
   const connecting = camera.pending === 'bluetooth';
+  const rememberedName = native ? rememberedCamera()?.name : undefined;
 
   return (
     <div className="stack">
@@ -20,9 +22,16 @@ export function CameraConnect({ camera }: { camera: CameraState }) {
             : 'Connecting to a real camera needs the Android app. In the browser you can try the demo camera below.'
         }
         actions={
-          <button onClick={camera.connectWithBluetooth} disabled={camera.pending !== null || !native}>
-            {connecting ? 'Connecting…' : 'Connect'}
-          </button>
+          <>
+            {native && rememberedCamera() && (
+              <button className="secondary" onClick={() => camera.connectWithBluetooth(true)} disabled={camera.pending !== null}>
+                Use a different camera
+              </button>
+            )}
+            <button onClick={() => camera.connectWithBluetooth()} disabled={camera.pending !== null || !native}>
+              {connecting ? 'Connecting…' : rememberedName ? `Connect to ${rememberedName}` : 'Connect'}
+            </button>
+          </>
         }
       >
         {camera.step && <StepList current={camera.step} active={connecting} />}

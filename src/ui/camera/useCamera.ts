@@ -52,13 +52,16 @@ export function useCamera() {
     [openCamera, run],
   );
 
-  /** The whole thing: Bluetooth → hotspot details → join hotspot → footage. Android app only. */
+  /**
+   * The whole thing: Bluetooth → hotspot details → join hotspot → footage. Android app only.
+   * `choose` shows the camera picker even when a camera is remembered.
+   */
   const connectWithBluetooth = useCallback(
-    () =>
+    (choose = false) =>
       run('bluetooth', async () => {
         try {
           const result = await runConnectFlow({
-            connectBluetooth: () => connectCameraBluetooth(() => (bluetooth.current = null)),
+            connectBluetooth: () => connectCameraBluetooth({ choose, onDisconnect: () => (bluetooth.current = null) }),
             joinWifi: (network) => CameraWifi.connect(network),
             openFootage: () => firstAnswering(HOTSPOT_ADDRESSES, (host) => openCamera(clientFor(host), host, false)),
             onStep: setStep,

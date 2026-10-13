@@ -30,6 +30,8 @@ export const commands = {
   /** Keep the current recording, like pressing the camera's save button. */
   saveVideo: (): VirbCommand => ({ command: 'saveVideo' }),
   locate: (): VirbCommand => ({ command: 'locate' }),
+  /** Replies with the JPEG thumbnail itself. `file` is the path part of the item's URL. */
+  thumbQuery: (file: string): VirbCommand => ({ command: 'thumbQuery', file }),
   getApSsid: (): VirbCommand => ({ command: 'getApSSID' }),
   getScannedNetworks: (): VirbCommand => ({ command: 'getScannedNetworks' }),
   getConfiguredNetworks: (): VirbCommand => ({ command: 'getConfiguredNetworks' }),
@@ -65,9 +67,12 @@ export interface CameraMediaItem {
   thumbnailUrl?: string;
   /** A smaller copy of the video, when the camera made one. */
   lowResUrl?: string;
+  /** The camera can render a thumbnail on request (`thumbQuery`). */
+  canQueryThumbnail: boolean;
   date?: Date;
   durationSeconds?: number;
   sizeBytes?: number;
+  /** Kept footage (saved clips, incidents), as opposed to loop recording that gets overwritten. */
   favorite: boolean;
 }
 
@@ -105,11 +110,17 @@ export function parseDeviceInfo(response: Json): CameraInfo {
   const info = (Array.isArray(raw) ? raw[0] : raw) as Json | undefined;
   return {
     model: asString(info?.model) ?? 'Garmin camera',
-    firmware: asString(info?.firmware),
+    firmware: formatFirmware(info?.firmware),
     serialNumber: asString(info?.serialNumber),
     deviceId: asString(info?.deviceId),
     partNumber: asString(info?.partNumber),
   };
+}
+
+/** Dash cams report firmware as an integer in hundredths: 380 → "3.80". */
+function formatFirmware(value: unknown): string | undefined {
+  if (typeof value === 'number') return (value / 100).toFixed(2);
+  return asString(value);
 }
 
 function mediaKind(item: Json, url: string): MediaKind {
@@ -142,13 +153,19 @@ export function parseMediaList(response: Json): CameraMediaItem[] {
         url,
         thumbnailUrl: asString(item.thumbnailUrl) ?? asString(item.thumbnail) ?? (kind === 'photo' ? url : undefined),
         lowResUrl: asString(item.lowResVideoPath),
+        canQueryThumbnail: typeof item.thumbInfo === 'object' && item.thumbInfo !== null,
         date: parseDate(item.date),
         durationSeconds: asNumber(item.duration),
-        sizeBytes: asNumber(item.size),
-        favorite: asBoolean(item.favorite),
+        sizeBytes: asNumber(item.fileSize) ?? asNumber(item.size),
+        favorite: asBoolean(item.favorite) || isKeptSubtype(item.subtype),
       },
     ];
   });
+}
+
+/** Dash cams mark loop recordings "unsaved"; any other subtype is footage the camera keeps. */
+function isKeptSubtype(subtype: unknown): boolean {
+  return typeof subtype === 'string' && subtype !== '' && subtype !== 'unsaved';
 }
 
 export function parseFeatures(response: Json): CameraFeature[] {

@@ -27,7 +27,7 @@ export const STEP_LABELS: Record<ConnectStep, string> = {
 export interface ConnectFlowDeps {
   connectBluetooth(): Promise<CameraBluetooth>;
   /** Join the camera's hotspot. */
-  joinWifi(network: CameraNetwork): Promise<void>;
+  joinWifi(network: CameraNetwork): Promise<unknown>;
   /** Try to reach the camera's footage API once; throws if it doesn't answer yet. */
   openFootage(): Promise<void>;
   onStep(step: ConnectStep): void;

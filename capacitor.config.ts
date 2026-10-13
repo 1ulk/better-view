@@ -4,15 +4,16 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * Packaging the web app as an Android app.
  *
  * Inside the app, requests to the camera go through Capacitor's native HTTP
- * (no CORS), and <video>/<img> may load the camera's plain-http URLs.
+ * (no CORS). The app page itself is served over http://localhost so that
+ * <video>/<img> may load the camera's plain-http footage (an https page would
+ * block it as mixed content).
  */
 const config: CapacitorConfig = {
   appId: 'app.dashcam.viewer',
   appName: 'Dash Cam',
   webDir: 'dist',
-  android: {
-    // The camera serves footage over http://192.168.0.1; the app page itself is https://localhost.
-    allowMixedContent: true,
+  server: {
+    androidScheme: 'http',
   },
   plugins: {
     CapacitorHttp: {

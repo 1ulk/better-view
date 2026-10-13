@@ -116,7 +116,7 @@ export function createSimulatedCamera(options: { now?: () => number } = {}): Sim
         return ok({ recording: 1, batteryLevel: 100, storageAvailable: 21_474_836_480, storageTotal: 32_000_000_000 });
       case 'mediaList':
         return ok({
-          media: media.map((item) => ({ ...item, url: urlFor(item), thumbnailUrl: thumbnail(item) })),
+          media: media.map((item) => ({ ...item, url: urlFor(item), thumbnailUrl: thumbnail(item), fileSize: item.size })),
         });
       case 'features':
         return ok({ features: features.map((feature) => ({ ...feature, enabled: 1 })) });

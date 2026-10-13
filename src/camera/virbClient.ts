@@ -2,6 +2,7 @@
  * A typed client for the camera's VIRB JSON API, independent of how the
  * commands travel (the local proxy for a real camera, or the simulator).
  */
+import { CapacitorHttp } from '@capacitor/core';
 import { withTimeout } from '../util/async';
 import {
   checkResult,
@@ -18,8 +19,21 @@ import {
 /** Sends one command and resolves with the camera's parsed JSON reply. */
 export type VirbTransport = (command: VirbCommand) => Promise<unknown>;
 
+/** Sends a command whose reply is an image, and resolves with a URL an <img> can show. */
+export type VirbImageFetcher = (command: VirbCommand) => Promise<string>;
+
 export class VirbClient {
-  constructor(private readonly transport: VirbTransport) {}
+  constructor(
+    private readonly transport: VirbTransport,
+    private readonly fetchImage?: VirbImageFetcher,
+  ) {}
+
+  /** A thumbnail URL for the item: the one the camera gave, or one rendered on request. */
+  async thumbnail(item: CameraMediaItem): Promise<string | undefined> {
+    if (item.thumbnailUrl) return item.thumbnailUrl;
+    if (!item.canQueryThumbnail || !this.fetchImage) return undefined;
+    return this.fetchImage(commands.thumbQuery(new URL(item.url).pathname));
+  }
 
   async deviceInfo(): Promise<CameraInfo> {
     return parseDeviceInfo(await this.call(commands.deviceInfo()));
@@ -86,5 +100,26 @@ export function httpTransport(host: string, options: HttpTransportOptions = {}):
     const response = await withTimeout(request, timeoutMs, () => new Error(`The camera at ${host} didn't answer`));
     if (!response.ok) throw new Error(`The camera at ${host} answered with HTTP ${response.status}`);
     return response.json();
+  };
+}
+
+/**
+ * Fetch an image reply from a real camera (thumbQuery) through Capacitor's
+ * native HTTP, which hands binary bodies back as base64.
+ */
+export function nativeImageFetcher(host: string): VirbImageFetcher {
+  return async (command) => {
+    const response = await CapacitorHttp.request({
+      url: `http://${host}/virb`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: command,
+      responseType: 'blob',
+    });
+    const type = Object.entries(response.headers).find(([name]) => name.toLowerCase() === 'content-type')?.[1] ?? '';
+    if (response.status !== 200 || !type.startsWith('image/')) {
+      throw new Error(`The camera didn't send an image for ${command.command}`);
+    }
+    return `data:${type};base64,${response.data as string}`;
   };
 }

@@ -42,7 +42,7 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
     item.date && fullDate.format(item.date),
     item.durationSeconds !== undefined && formatDuration(item.durationSeconds),
     item.sizeBytes !== undefined && formatBytes(item.sizeBytes),
-    item.favorite && 'Saved clip',
+    item.favorite && 'Event',
   ].filter(Boolean);
 
   return (

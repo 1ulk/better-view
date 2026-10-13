@@ -9,6 +9,7 @@ const item = (name: string, kind: CameraMediaItem['kind'], date?: Date, favorite
   url: name,
   date,
   favorite,
+  canQueryThumbnail: false,
 });
 
 const now = new Date(2026, 9, 12, 18, 0);
@@ -30,9 +31,10 @@ describe('groupByDay', () => {
 });
 
 describe('filterMedia', () => {
-  it('filters by kind and by saved', () => {
+  it('splits videos into events and loop recordings', () => {
+    expect(filterMedia(items, 'events').map((entry) => entry.name)).toEqual(['a.MP4']);
+    expect(filterMedia(items, 'loop').map((entry) => entry.name)).toEqual(['c.MP4', 'd.MP4', 'e.MP4']);
     expect(filterMedia(items, 'photo').map((entry) => entry.name)).toEqual(['b.JPG']);
-    expect(filterMedia(items, 'saved').map((entry) => entry.name)).toEqual(['a.MP4']);
     expect(filterMedia(items, 'all')).toHaveLength(5);
   });
 });

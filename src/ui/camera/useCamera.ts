@@ -2,14 +2,15 @@
  * React state for the camera: connecting (Bluetooth + Wi-Fi in the app, by
  * address, or to the demo), its media list, and the actions you can take on it.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connectCameraBluetooth, type CameraBluetooth } from '../../bluetooth/cameraBluetooth';
 import { runConnectFlow, type ConnectStep } from '../../camera/connectFlow';
 import { createSimulatedCamera } from '../../camera/simulatedCamera';
-import { httpTransport, VirbClient } from '../../camera/virbClient';
+import { httpTransport, nativeImageFetcher, VirbClient } from '../../camera/virbClient';
 import type { CameraInfo, CameraMediaItem } from '../../camera/virbProtocol';
-import { CameraWifi, isNativeApp } from '../../platform/nativeApp';
+import { CameraWifi, isNativeApp, type CameraNetworkDetails } from '../../platform/nativeApp';
 import { useAsyncAction } from '../shared';
+import { useThumbnails } from './useThumbnails';
 
 export interface CameraConnection {
   client: VirbClient;
@@ -25,7 +26,8 @@ export const DEFAULT_CAMERA_ADDRESS = '192.168.0.1';
 /** Where Garmin cameras put themselves on their own hotspot (both appear in the app). */
 const HOTSPOT_ADDRESSES = ['192.168.0.1', '192.168.1.1'];
 
-const clientFor = (host: string) => new VirbClient(httpTransport(host));
+const clientFor = (host: string) =>
+  new VirbClient(httpTransport(host), isNativeApp() ? nativeImageFetcher(host) : undefined);
 
 export function useCamera() {
   const [connection, setConnection] = useState<CameraConnection | null>(null);
@@ -34,6 +36,12 @@ export function useCamera() {
   const bluetooth = useRef<CameraBluetooth | null>(null);
   const action = useAsyncAction<CameraAction>();
   const { run } = action;
+  const thumbnails = useThumbnails(connection?.client, media);
+  // Fold thumbnails in as they arrive, so components just read `item.thumbnailUrl`.
+  const mediaWithThumbnails = useMemo(
+    () => media.map((item) => (item.thumbnailUrl || !thumbnails[item.id] ? item : { ...item, thumbnailUrl: thumbnails[item.id] })),
+    [media, thumbnails],
+  );
 
   /** Connect to a camera's footage API; throws if it doesn't answer. */
   const openCamera = useCallback(async (client: VirbClient, address: string, isDemo: boolean) => {
@@ -59,17 +67,20 @@ export function useCamera() {
   const connectWithBluetooth = useCallback(
     (choose = false) =>
       run('bluetooth', async () => {
+        let joined: CameraNetworkDetails = {};
         try {
           const result = await runConnectFlow({
             connectBluetooth: () => connectCameraBluetooth({ choose, onDisconnect: () => (bluetooth.current = null) }),
-            joinWifi: (network) => CameraWifi.connect(network),
-            openFootage: () => firstAnswering(HOTSPOT_ADDRESSES, (host) => openCamera(clientFor(host), host, false)),
+            joinWifi: async (network) => (joined = await CameraWifi.connect(network)),
+            // The hotspot's gateway is the camera; fall back to the usual addresses.
+            openFootage: () =>
+              firstAnswering(cameraAddresses(joined), (host) => openCamera(clientFor(host), host, false)),
             onStep: setStep,
           });
           bluetooth.current = result.bluetooth;
         } catch (error) {
           setStep(null);
-          throw error;
+          throw joined.address ? new Error(`${(error as Error).message} ${describeJoin(joined)}`) : error;
         }
       }),
     [openCamera, run],
@@ -107,7 +118,7 @@ export function useCamera() {
 
   return {
     connection,
-    media,
+    media: mediaWithThumbnails,
     step,
     pending: action.pending,
     error: action.error,
@@ -124,6 +135,16 @@ export function useCamera() {
 }
 
 export type CameraState = ReturnType<typeof useCamera>;
+
+function cameraAddresses(joined: CameraNetworkDetails): string[] {
+  return [...new Set([joined.gateway, joined.dhcpServer, ...HOTSPOT_ADDRESSES].filter((host): host is string => !!host))];
+}
+
+/** Shown with errors after joining, so failures are easy to diagnose. */
+function describeJoin(joined: CameraNetworkDetails): string {
+  const routed = joined.bound ? 'yes' : 'no (a VPN may be blocking it)';
+  return `(on the camera's Wi-Fi as ${joined.address}, camera at ${joined.gateway ?? 'unknown'}, app traffic routed over it: ${routed})`;
+}
 
 /** Try each address in turn; resolve with the first that works. */
 async function firstAnswering(addresses: string[], attempt: (address: string) => Promise<void>): Promise<void> {

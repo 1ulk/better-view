@@ -38,6 +38,12 @@ describe('footage', () => {
     await user.click(screen.getByRole('radio', { name: /photos/i }));
     expect(screen.queryAllByRole('button', { name: /^Video GRMN/ })).toHaveLength(0);
     expect(screen.getAllByRole('button', { name: /^Photo GRMN/ })).toHaveLength(2);
+
+    // The demo camera has two saved events among its clips.
+    await user.click(screen.getByRole('radio', { name: /events/i }));
+    expect(screen.getAllByRole('button', { name: /^Video GRMN/ })).toHaveLength(2);
+    await user.click(screen.getByRole('radio', { name: /loop recordings/i }));
+    expect(screen.getAllByRole('button', { name: /^Video GRMN/ })).toHaveLength(6);
   });
 
   it('opens a clip, steps through items, and deletes after confirming', async () => {

@@ -8,9 +8,9 @@ import type { CameraState } from './useCamera';
 
 const FILTERS: Array<[MediaFilter, string]> = [
   ['all', 'All'],
-  ['video', 'Videos'],
+  ['events', 'Events'],
+  ['loop', 'Loop recordings'],
   ['photo', 'Photos'],
-  ['saved', 'Saved'],
 ];
 
 const timeOfDay = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -100,7 +100,7 @@ function MediaTile({ item, onOpen }: { item: CameraMediaItem; onOpen(): void }) 
       <span className="media-overlay">
         <span className="media-time">{item.date ? timeOfDay.format(item.date) : item.name}</span>
         {item.favorite && (
-          <span className="media-badge saved" title="Saved clip">
+          <span className="media-badge saved" title="Event (kept until deleted)">
             <StarIcon />
           </span>
         )}

@@ -37,6 +37,44 @@ describe('parsing camera replies', () => {
   });
 });
 
+describe('synthetic replies in the Mini 2 format', () => {
+  const deviceInfo = {
+    deviceInfo: [{ model: 'Dash Cam Mini 2', firmware: 380, type: 'primary', partNumber: '006-B3831-00', deviceId: 0000000001 }],
+    result: 1,
+  };
+  const loopClip = {
+    type: 'video',
+    subtype: 'unsaved',
+    url: 'http://192.168.0.1:80/DCIM/100UNSVD/GRMN0001.MP4',
+    thumbInfo: { type: 'JPEG' },
+    lowResVideoPath: 'http://192.168.0.1:80/DCIM/100UNSVD/GRMN0001.GLV',
+    name: 'GRMN0001.MP4',
+    fileSize: 58000000,
+    date: 1_700_000_000,
+    duration: 60,
+    lensMode: 'frontLensOnly',
+  };
+
+  it('formats numeric firmware', () => {
+    expect(parseDeviceInfo(deviceInfo)).toMatchObject({ model: 'Dash Cam Mini 2', firmware: '3.80', partNumber: '006-B3831-00' });
+  });
+
+  it('reads size, date, thumbnail support and loop vs kept footage', () => {
+    const [clip, saved] = parseMediaList({ media: [loopClip, { ...loopClip, subtype: 'saved', url: loopClip.url + '2' }] });
+    expect(clip).toMatchObject({ kind: 'video', sizeBytes: 58000000, canQueryThumbnail: true, favorite: false });
+    expect(clip!.date?.toISOString()).toBe('2023-11-14T22:13:20.000Z');
+    expect(saved!.favorite).toBe(true);
+  });
+
+  it('asks for thumbnails by file path', async () => {
+    const fetchImage = vi.fn(async () => 'data:image/jpeg;base64,AAAA');
+    const client = new VirbClient(async () => ({ result: 1 }), fetchImage);
+    const [clip] = parseMediaList({ media: [loopClip] });
+    expect(await client.thumbnail(clip!)).toBe('data:image/jpeg;base64,AAAA');
+    expect(fetchImage).toHaveBeenCalledWith({ command: 'thumbQuery', file: '/DCIM/100UNSVD/GRMN0001.MP4' });
+  });
+});
+
 describe('httpTransport', () => {
   it('POSTs the command as JSON to http://<camera>/virb', async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ result: 1 })));

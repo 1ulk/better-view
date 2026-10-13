@@ -10,11 +10,11 @@ import type { CameraNetwork } from '../../bluetooth/cameraWifi';
 import { cameraLabels, knownCameraModels, rememberCameraModel } from '../../camera/cameraNames';
 import { runConnectFlow, runJoinFlow, type ConnectStep, type JoinFlowDeps } from '../../camera/connectFlow';
 import { rememberVisit } from '../../camera/lastVisit';
-import { loadMediaList, saveMediaList } from '../../camera/mediaListCache';
+import { loadMediaList, saveMediaList, type SavedList } from '../../camera/mediaListCache';
 import { createSimulatedCamera, DEMO_CAMERAS } from '../../camera/simulatedCamera';
 import { httpTransport, VirbClient } from '../../camera/virbClient';
 import type { CameraInfo, CameraMediaItem, CameraStatus } from '../../camera/virbProtocol';
-import { forgetClips } from '../../platform/clipCache';
+import { clipsOnPhone, forgetClips } from '../../platform/clipCache';
 import { CameraWifi, isNativeApp, joinCameraWifi, type CameraNetworkDetails } from '../../platform/nativeApp';
 import { abortable, isCancelled } from '../../util/async';
 import { useAsyncAction } from '../shared';
@@ -26,6 +26,11 @@ export interface CameraConnection {
   /** Where the camera is, e.g. "192.168.0.1" or "demo". */
   address: string;
   isDemo: boolean;
+  /**
+   * Browsing what's on this phone with no camera: the last list seen and the
+   * clips cached here. `savedAt` is when that list was read from the camera.
+   */
+  offline?: { savedAt: Date };
   /** The hotspot we joined, when the app joined it. */
   network?: CameraNetwork;
 }
@@ -73,12 +78,30 @@ export function useCamera() {
   const [viewing, setViewing] = useState(false);
   const action = useAsyncAction<CameraAction>();
   const { run } = action;
-  const thumbnails = useThumbnails(connection?.client, media, viewing);
-  // Fold thumbnails in as they arrive, so components just read `item.thumbnailUrl`.
+  // Offline, thumbnails come only from the phone's cache.
+  const thumbnails = useThumbnails(connection?.offline ? undefined : connection?.client, media, viewing);
+  /** URLs of clips wholly on the phone. */
+  const [onPhone, setOnPhone] = useState<Set<string>>(new Set());
+  // Fold thumbnails and "on phone" in as they're known, so components just read the item.
   const mediaWithThumbnails = useMemo(
-    () => media.map((item) => (item.thumbnailUrl || !thumbnails[item.id] ? item : { ...item, thumbnailUrl: thumbnails[item.id] })),
-    [media, thumbnails],
+    () =>
+      media.map((item) => {
+        const thumbnailUrl = item.thumbnailUrl ?? thumbnails[item.id];
+        const cached = onPhone.has(item.url);
+        return thumbnailUrl === item.thumbnailUrl && cached === !!item.onPhone ? item : { ...item, thumbnailUrl, onPhone: cached };
+      }),
+    [media, thumbnails, onPhone],
   );
+
+  // Which clips are on the phone: checked when the list changes and when a clip is closed (it may have just finished caching).
+  useEffect(() => {
+    if (viewing || connection?.isDemo) return;
+    let current = true;
+    void clipsOnPhone(media).then((urls) => current && setOnPhone(urls));
+    return () => {
+      current = false;
+    };
+  }, [media, viewing, connection?.isDemo]);
 
   /**
    * Connect to a camera's footage API; throws if it doesn't answer. The last
@@ -244,6 +267,20 @@ export function useCamera() {
     [connection, run],
   );
 
+  /** Look through a camera's last list and the clips cached on the phone, with no camera. */
+  const browseOffline = useCallback((list: SavedList) => {
+    setMedia(list.items);
+    setStatus(undefined);
+    setStep(null);
+    setConnection({
+      client: offlineClient,
+      info: list.camera,
+      address: 'this phone',
+      isDemo: false,
+      offline: { savedAt: list.savedAt },
+    });
+  }, []);
+
   const disconnect = useCallback(async () => {
     setConnection(null);
     setMedia([]);
@@ -254,7 +291,7 @@ export function useCamera() {
 
   // Keep the camera's hotspot awake while we're looking at it.
   useEffect(() => {
-    if (!connection || connection.isDemo) return;
+    if (!connection || connection.isDemo || connection.offline) return;
     const keepAlive = () => void connection.client.status().then(setStatus, () => undefined);
     const timer = setInterval(keepAlive, KEEP_ALIVE_MS);
     return () => clearInterval(timer);
@@ -290,6 +327,7 @@ export function useCamera() {
     connect,
     connectDemo,
     connectWithBluetooth,
+    browseOffline,
     switchCamera,
     quickAction,
     cancelConnecting,
@@ -307,6 +345,11 @@ export function useCamera() {
 }
 
 export type CameraState = ReturnType<typeof useCamera>;
+
+/** Stands in for the camera while browsing offline; anything that needs the camera says so. */
+const offlineClient = new VirbClient(async () => {
+  throw new Error("That needs the camera. You're looking at what's on this phone; connect to the camera first.");
+});
 
 function cameraAddresses(joined: CameraNetworkDetails): string[] {
   return [...new Set([joined.gateway, joined.dhcpServer, ...HOTSPOT_ADDRESSES].filter((host): host is string => !!host))];

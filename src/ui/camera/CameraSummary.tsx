@@ -11,6 +11,7 @@ export function CameraSummary({ camera, onShowLoop }: { camera: CameraState; onS
   const storage = storageSummary(camera.status);
   /** The camera tapped in the switcher, waiting for "Switch" to be confirmed. */
   const [switchTo, setSwitchTo] = useState<CameraNetwork | null>(null);
+  if (camera.connection!.offline) return <OfflineSummary camera={camera} />;
   const label = (network: CameraNetwork) => camera.cameras.find((each) => each.network.ssid === network.ssid)?.label;
 
   return (
@@ -96,6 +97,26 @@ export function CameraSummary({ camera, onShowLoop }: { camera: CameraState; onS
           }
         />
       )}
+      <ErrorCallout error={camera.error} />
+    </Card>
+  );
+}
+
+const savedTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** Browsing with no camera: what the list is, and what can be played. */
+function OfflineSummary({ camera }: { camera: CameraState }) {
+  const { info, offline } = camera.connection!;
+  const onPhone = camera.media.filter((item) => item.onPhone).length;
+  return (
+    <Card title={info.model} description={`Offline · the camera's list as of ${savedTime.format(offline!.savedAt)}`}>
+      <Notice
+        message={
+          onPhone > 0
+            ? `${onPhone} ${onPhone === 1 ? 'clip is' : 'clips are'} on this phone and play without the camera. The rest are on the camera.`
+            : 'No clips are on this phone yet. Clips you watch to the end in full quality, or save, are kept here.'
+        }
+      />
       <ErrorCallout error={camera.error} />
     </Card>
   );

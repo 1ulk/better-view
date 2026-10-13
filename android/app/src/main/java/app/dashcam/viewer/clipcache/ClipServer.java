@@ -84,6 +84,12 @@ public final class ClipServer implements Closeable {
             }
 
             String[] parts = requestLine.split(" ");
+            if (parts[0].equals("OPTIONS")) {
+                // The WebView's pre-flight check before a fetch with a Range header.
+                respond(out, "204 No Content", "text/plain", 0,
+                        "Access-Control-Allow-Headers: Range\r\nAccess-Control-Allow-Methods: GET, HEAD");
+                return;
+            }
             if (parts.length < 2 || !parts[1].startsWith("/clip?")) {
                 respond(out, "404 Not Found", "text/plain", 0, null);
                 return;

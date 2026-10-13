@@ -9,8 +9,9 @@
  *   2. meanwhile copy the full-quality file to the phone (the clip cache);
  *   3. once it's all there, switch to it where the preview had got to.
  *
- * Without a preview (or if it won't play) the full file plays through the
- * cache straight away. In the browser and demo, the clip's own URL is used.
+ * A clip already on the phone plays in full quality straight away, camera or
+ * not. Without a preview (or if it won't play) the full file plays through
+ * the cache straight away. In the browser and demo, the clip's own URL is used.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { CameraMediaItem } from '../../camera/virbProtocol';
@@ -33,7 +34,7 @@ const PROGRESS_POLL_MS = 1000;
 
 export function usePlayback(item: CameraMediaItem, isDemo: boolean, video: RefObject<HTMLVideoElement | null>): Playback {
   const cached = !isDemo && canCache(item);
-  const [quality, setQuality] = useState<PlaybackQuality>(cached && item.previewUrl ? 'preview' : 'full');
+  const [quality, setQuality] = useState<PlaybackQuality>(cached && item.previewUrl && !item.onPhone ? 'preview' : 'full');
   const [port, setPort] = useState<number | undefined | 'starting'>(isNativeApp() ? 'starting' : undefined);
   const [fullFraction, setFullFraction] = useState<number>();
   /** Where to carry on from after switching to the full-quality file. */

@@ -5,9 +5,20 @@ An Android app for Garmin dash cams, built by reverse engineering the Garmin Dri
 1. finds the camera over Bluetooth (pairing if needed),
 2. reads its Wi-Fi hotspot name and password and switches the hotspot on,
 3. joins the hotspot for this app only (the rest of the phone stays on mobile data),
-4. shows your footage: grouped by day and by category (events, parking, loop recordings, photos), played back drive by drive, saved to the phone's gallery or shared.
+4. shows your footage: grouped by day and by category (events, parking, loop recordings, photos), played back drive by drive, saved to the phone's gallery or shared. Clips start instantly from the camera's low-res preview while full quality loads, with the speed and route from the clip's own GPS.
 
 Also: how full the card is (with a warning when it's nearly full), select-and-delete and "delete all loop recordings", switching between the cameras of a multi-camera set-up (front, rear, interior…), taking a photo or keeping the current clip over Bluetooth without joining Wi-Fi, a warning when a VPN would get in the way, and the camera's settings in plain English.
+
+## Offline, private, open source
+
+- **Works offline.** The app talks to nothing but your camera, over Bluetooth and the camera's own Wi-Fi. No internet connection is needed, ever.
+- **No account, no cloud, no tracking.** No sign-in, no analytics, no ads, no crash reporting, no Google services. The only outside address in the source is OpenStreetMap, for "Open in maps" in a browser, used only when tapped (check with `grep -rn "https\?://" src`).
+- **Browse without the camera.** The last list from each camera, with thumbnails, is kept on the phone ("On this phone" on the connect screen). Clips you've watched in full quality or saved play with the camera switched off, speed and route included.
+- **Your footage and locations stay on your phone.** Thumbnails, the clip list and cached clips are kept in the app's private storage. Speed and route are read from the clip's own GPS track, on the phone, and drawn without map tiles. "Open in maps" hands one spot to a map app of your choice, only when you tap it; open-source apps like [Organic Maps](https://organicmaps.app) and [OsmAnd](https://osmand.net) work offline too.
+- **No location permission** on Android 12 and later. Android 10–11 require it for any Bluetooth scan; the app never reads your location.
+- **Open source.** All of it, including the reverse-engineered protocol in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+
+Clips saved or shared from the app are the camera's original files, and include its GPS track.
 
 The Bluetooth and Wi-Fi details were worked out on a Dash Cam Mini 2. Other Garmin dash cams appear to use the same Bluetooth services and Wi-Fi API.
 

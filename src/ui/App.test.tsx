@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { saveMediaList } from '../camera/mediaListCache';
 import { App } from './App';
 
 const CONNECT_TIMEOUT = { timeout: 5000 };
@@ -26,6 +27,35 @@ describe('App', () => {
   it('shows the camera in the header once connected', async () => {
     await openDemoCamera();
     expect(screen.getByRole('status')).toHaveTextContent(/Connected.*Dash Cam 67W · demo/);
+  });
+});
+
+describe('offline', () => {
+  it('browses the last list from a camera with no camera, and says which clips need it', async () => {
+    saveMediaList({ model: 'Dash Cam Mini 2', deviceId: '0000000001' }, [
+      {
+        id: 'http://192.168.0.1:80/DCIM/100UNSVD/GRMN0001.MP4',
+        name: 'GRMN0001.MP4',
+        kind: 'video',
+        url: 'http://192.168.0.1:80/DCIM/100UNSVD/GRMN0001.MP4',
+        date: new Date(),
+        favorite: false,
+        subtype: 'unsaved',
+        canQueryThumbnail: true,
+      },
+    ]);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Browse' }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Offline');
+    expect(screen.queryByRole('tab', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /save current clip/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Video GRMN0001.MP4' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('This clip is on the camera');
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    localStorage.clear();
   });
 });
 
@@ -136,6 +166,18 @@ describe('footage', () => {
     expect(screen.getByRole('button', { name: 'None to delete' })).toBeDisabled();
     await user.selectOptions(screen.getByRole('combobox'), 'all loop recordings');
     expect(screen.getByRole('button', { name: 'Delete 6' })).toBeEnabled();
+  });
+
+  it("shows the clip's speed and route from its own GPS, and a map link", async () => {
+    const user = await openDemoCamera();
+    await user.click(screen.getByRole('button', { name: 'Video GRMN0118.MP4' }));
+    const viewer = screen.getByRole('dialog');
+    expect(within(viewer).getByLabelText('Speed')).toHaveTextContent(/\d+ (mph|km\/h)/);
+    expect(within(viewer).getByRole('img', { name: 'Route' })).toBeInTheDocument();
+    expect(within(viewer).getByRole('link', { name: 'Open in maps' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^https:\/\/www\.openstreetmap\.org\//),
+    );
   });
 
   it('closes the viewer with Escape', async () => {

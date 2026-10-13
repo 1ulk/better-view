@@ -3,7 +3,9 @@
  * Thumbnails are drawn as SVGs; the clips themselves have no footage.
  */
 import type { CameraNetwork } from '../bluetooth/cameraWifi';
+import type { GpsPoint } from './clipGps';
 import type { VirbTransport } from './virbClient';
+import type { CameraMediaItem } from './virbProtocol';
 import type { VirbCommand } from './virbProtocol';
 
 interface SimulatedMedia {
@@ -81,6 +83,26 @@ function thumbnail(media: SimulatedMedia): string {
 <text x="16" y="166" font-family="monospace" font-size="12" fill="#fff">${media.name} ${time}</text>
 </svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/**
+ * A made-up GPS track for a demo clip: a gentle bend through a town, with the
+ * speed drifting between about 30 and 50 km/h. Different for each clip.
+ */
+export function demoGpsTrack(item: CameraMediaItem): GpsPoint[] {
+  const seed = parseInt(item.name.replace(/\D/g, ''), 10) || 1;
+  const seconds = Math.round(item.durationSeconds ?? 60);
+  const heading = (seed * 37) % 360;
+  return Array.from({ length: seconds }, (_, time) => {
+    const bend = ((heading + time * 1.5) * Math.PI) / 180;
+    const metres = time * 11;
+    return {
+      time,
+      latitude: 51.5 + (metres * Math.cos(bend)) / 111_320,
+      longitude: -0.12 + (metres * Math.sin(bend)) / (111_320 * Math.cos((51.5 * Math.PI) / 180)),
+      speedKmh: Math.round(40 + 10 * Math.sin((time + seed) / 6)),
+    };
+  });
 }
 
 export interface SimulatedCamera {

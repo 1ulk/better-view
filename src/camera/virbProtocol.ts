@@ -91,6 +91,8 @@ export interface CameraMediaItem {
   favorite: boolean;
   /** The camera's own category: "unsaved" (loop), "saved", "incident", "parking". */
   subtype?: string;
+  /** The whole clip is cached on the phone, so it plays without the camera (set by the app, not the camera). */
+  onPhone?: boolean;
   /** Clips recorded in one go share a drive id (`groupId`) and are numbered by `index`. */
   driveId?: number;
   clipIndex?: number;

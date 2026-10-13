@@ -2,8 +2,9 @@
  * Load thumbnails for the media list in the background, newest first.
  *
  * Cached thumbnails (from earlier connections) appear immediately; the rest
- * are asked of the camera a few at a time. Loading pauses while `paused` is
- * set, so a playing video gets the camera's full Wi-Fi bandwidth.
+ * are asked of the camera a few at a time. With no camera (`client`
+ * undefined, browsing offline) only cached ones show. Loading pauses while
+ * `paused` is set, so a playing video gets the camera's full Wi-Fi bandwidth.
  */
 import { useEffect, useRef, useState } from 'react';
 import { cachedThumbnail, cacheThumbnail } from '../../camera/thumbnailCache';
@@ -29,7 +30,7 @@ export function useThumbnails(
   }, [client]);
 
   useEffect(() => {
-    if (!client || paused) return;
+    if (paused) return;
     // A newer list, or pausing, stops this round from starting more fetches; finished ones still count.
     let stopped = false;
     const queue = media.filter((item) => !item.thumbnailUrl && item.canQueryThumbnail && !tried.current.has(item.id));
@@ -46,6 +47,7 @@ export function useThumbnails(
           show(current.id, cached);
           continue;
         }
+        if (!client) continue; // offline: only what's cached on the phone
         const url = await client.thumbnail(current).catch(() => undefined);
         if (!url) {
           tried.current.delete(current.id); // try again next round

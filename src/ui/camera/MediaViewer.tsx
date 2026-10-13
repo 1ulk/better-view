@@ -5,6 +5,8 @@ import { isNativeApp } from '../../platform/nativeApp';
 import { ChevronIcon, CloseIcon } from '../icons';
 import { ConfirmButton, ErrorCallout } from '../shared';
 import { zoomTransform } from './pinchZoom';
+import { RouteSketch, SpeedBadge } from './ClipGps';
+import { useGpsTrack } from './useGpsTrack';
 import { usePinchZoom } from './usePinchZoom';
 import { usePlayback } from './usePlayback';
 import { useSaveToPhone, type SaveState } from './useSaveToPhone';
@@ -13,6 +15,8 @@ interface MediaViewerProps {
   items: CameraMediaItem[];
   openId: string;
   isDemo: boolean;
+  /** Browsing with no camera: only clips on the phone can be played. */
+  offline?: boolean;
   deleting: boolean;
   onNavigate(id: string): void;
   onClose(): void;
@@ -21,7 +25,7 @@ interface MediaViewerProps {
 
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClose, onDelete }: MediaViewerProps) {
+export function MediaViewer({ items, openId, isDemo, offline, deleting, onNavigate, onClose, onDelete }: MediaViewerProps) {
   const index = items.findIndex((item) => item.id === openId);
   const item = items[index];
   const previous = items[index - 1];
@@ -31,6 +35,9 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
   const video = useRef<HTMLVideoElement>(null);
   const saving = useSaveToPhone(item);
   const playback = usePlayback(item ?? items[0]!, isDemo, video);
+  const track = useGpsTrack(item ?? items[0]!, isDemo);
+  /** Playback position, for the speed and route that follow it. */
+  const [time, setTime] = useState(0);
   const { frame, zoom, zoomed, ...zoomGestures } = usePinchZoom();
 
   useEffect(() => {
@@ -44,6 +51,8 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
   }, [previous, next, onClose, onNavigate]);
 
   if (!item) return null;
+  /** Offline, only what's cached on the phone can be shown. */
+  const onCameraOnly = !!offline && !item.onPhone;
 
   // Saving downloads the clip again; playing at the same time would split the camera's slow Wi-Fi between the two.
   const save = () => {
@@ -84,7 +93,14 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
         onClick={(event) => event.stopPropagation()}
       >
         <div className="viewer-stage">
-          {item.kind === 'video' && !playbackFailed && playback.src && (
+          {track && track.length > 0 && <SpeedBadge track={track} time={time} />}
+          {onCameraOnly && (
+            <div className="viewer-message">
+              {item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" />}
+              <p>This {item.kind === 'photo' ? 'photo' : 'clip'} is on the camera. Connect to the camera to see it.</p>
+            </div>
+          )}
+          {!onCameraOnly && item.kind === 'video' && !playbackFailed && playback.src && (
             <div className="zoom-frame" ref={frame} {...zoomGestures}>
               <video
                 ref={video}
@@ -97,6 +113,7 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
                 playsInline
                 preload="auto"
                 onEnded={() => nextClip && onNavigate(nextClip.id)}
+                onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
                 onError={() => !playback.onError() && setPlaybackFailed(true)}
               />
               {zoomed && <span className="zoom-badge">{zoom.scale.toFixed(1)}× · double-tap to zoom out</span>}
@@ -112,7 +129,7 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
               </p>
             </div>
           )}
-          {item.kind !== 'video' && <img src={item.url} alt={item.name} />}
+          {!onCameraOnly && item.kind !== 'video' && <img src={item.url} alt={item.name} />}
 
           {previous && (
             <button className="viewer-nav left" aria-label="Previous" onClick={() => onNavigate(previous.id)}>
@@ -131,23 +148,26 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
             <strong>{item.name}</strong>
             <div className="muted small">{details.join(' · ')}</div>
           </div>
+          {track && track.length > 0 && <RouteSketch track={track} time={time} />}
           <div className="button-row">
-            {isNativeApp() && !isDemo ? (
+            {onCameraOnly ? null : isNativeApp() && !isDemo ? (
               <SaveButtons state={saving.state} onSave={save} onShare={saving.share} />
             ) : (
               <a className="button secondary" href={item.url} download={item.name}>
                 Download
               </a>
             )}
-            <ConfirmButton
-              confirm="Really delete?"
-              busy={deleting}
-              busyLabel="Deleting…"
-              disabled={saving.state.stage === 'saving'}
-              onConfirm={deleteItem}
-            >
-              Delete
-            </ConfirmButton>
+            {!offline && (
+              <ConfirmButton
+                confirm="Really delete?"
+                busy={deleting}
+                busyLabel="Deleting…"
+                disabled={saving.state.stage === 'saving'}
+                onConfirm={deleteItem}
+              >
+                Delete
+              </ConfirmButton>
+            )}
             <button className="icon-button" aria-label="Close" onClick={onClose}>
               <CloseIcon />
             </button>

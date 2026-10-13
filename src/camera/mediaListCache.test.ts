@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { loadMediaList, saveMediaList } from './mediaListCache';
+import { loadMediaList, saveMediaList, savedLists } from './mediaListCache';
 import type { CameraInfo, CameraMediaItem } from './virbProtocol';
 
 const camera: CameraInfo = { model: 'Dash Cam Mini 2', deviceId: '0000000001' };
@@ -24,6 +24,21 @@ describe('media list cache', () => {
     expect(loaded!.date).toEqual(clip.date);
     expect(loaded!.thumbnailUrl).toBeUndefined();
     expect(loaded).toMatchObject({ name: 'GRMN0001.MP4', subtype: 'unsaved' });
+  });
+
+  it('lists every camera on the phone, most recent first, for browsing offline', () => {
+    saveMediaList(camera, [clip], new Date('2023-11-13T20:00:00Z'));
+    saveMediaList({ model: 'Dash Cam 67W', deviceId: '1' }, [clip, clip], new Date('2023-11-14T08:00:00Z'));
+    expect(savedLists().map((list) => [list.camera.model, list.items.length])).toEqual([
+      ['Dash Cam 67W', 2],
+      ['Dash Cam Mini 2', 1],
+    ]);
+  });
+
+  it('still reads lists saved by the previous version', () => {
+    localStorage.setItem('dashcam.mediaList.0000000001', JSON.stringify([{ ...clip, date: clip.date!.toISOString() }]));
+    expect(loadMediaList(camera)).toHaveLength(1);
+    expect(savedLists()[0]!.camera.deviceId).toBe('0000000001');
   });
 
   it('keeps cameras apart and returns nothing for an unknown one', () => {

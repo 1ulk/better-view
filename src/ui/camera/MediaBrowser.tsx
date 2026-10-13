@@ -22,6 +22,7 @@ const FILTERS: Array<[MediaFilter, string]> = [
   ['parking', 'Parking'],
   ['loop', 'Loop recordings'],
   ['photo', 'Photos'],
+  ['phone', 'On phone'],
 ];
 
 const timeOfDay = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -79,7 +80,7 @@ export function MediaBrowser({ camera }: { camera: CameraState }) {
         ))}
       </div>
 
-      {visible.length > 0 && (
+      {visible.length > 0 && !camera.connection!.offline && (
         <div className="media-toolbar">
           {selected ? (
             <>
@@ -168,6 +169,7 @@ export function MediaBrowser({ camera }: { camera: CameraState }) {
           items={visible}
           openId={openId}
           isDemo={camera.connection!.isDemo}
+          offline={!!camera.connection!.offline}
           deleting={deleting}
           onNavigate={setOpenId}
           onClose={() => setOpenId(null)}
@@ -212,6 +214,11 @@ function MediaTile({ item, selected, onOpen }: MediaTileProps) {
       )}
       <span className="media-overlay">
         <span className="media-time">{item.date ? timeOfDay.format(item.date) : item.name}</span>
+        {item.onPhone && (
+          <span className="media-badge on-phone" title="Cached on this phone: plays without the camera">
+            On phone
+          </span>
+        )}
         {category && <span className={`media-badge category-${item.subtype ?? 'saved'}`}>{category}</span>}
         {item.kind === 'video' && (
           <span className="media-badge">

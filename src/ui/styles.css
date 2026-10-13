@@ -619,6 +619,11 @@ button.danger:hover:not(:disabled) {
   color: #b3e5fc;
 }
 
+.media-badge.on-phone {
+  color: #9be7c4;
+  font-family: var(--font);
+}
+
 .media-tile.selected {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent);
@@ -652,6 +657,27 @@ button.danger:hover:not(:disabled) {
 
 .stack[data-viewing] > :not(.viewer-backdrop) {
   visibility: hidden;
+}
+
+.saved-lists {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.saved-lists li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.privacy-note {
+  text-align: center;
+  padding: 4px 12px;
 }
 
 .inline-select {
@@ -755,6 +781,50 @@ button.link:hover:not(:disabled) {
 .zoom-frame video {
   transform-origin: center;
   will-change: transform;
+}
+
+.speed-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font: 600 14px/1.4 var(--mono);
+  pointer-events: none;
+}
+
+.route {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.route-sketch {
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+}
+
+.route-sketch polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.route-sketch circle {
+  fill: var(--text);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.small-button {
+  padding: 5px 10px;
+  font-size: 13px;
 }
 
 .zoom-badge {

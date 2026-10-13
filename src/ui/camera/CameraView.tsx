@@ -17,7 +17,8 @@ export function CameraView({ camera }: { camera: CameraState }) {
       <Tabs<CameraTab>
         tabs={[
           ['media', 'Footage', camera.media.length],
-          ['settings', 'Settings'],
+          // Settings are read from the camera itself.
+          ...(camera.connection.offline ? [] : [['settings', 'Settings'] as const]),
         ]}
         selected={tab}
         onSelect={setTab}

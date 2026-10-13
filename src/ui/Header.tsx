@@ -8,9 +8,10 @@ export interface HeaderStatus {
 interface HeaderProps {
   status: HeaderStatus;
   onDisconnect?: () => void;
+  disconnectLabel?: string;
 }
 
-export function Header({ status, onDisconnect }: HeaderProps) {
+export function Header({ status, onDisconnect, disconnectLabel = 'Disconnect' }: HeaderProps) {
   return (
     <header className="header">
       <div className="brand">
@@ -27,7 +28,7 @@ export function Header({ status, onDisconnect }: HeaderProps) {
         </span>
         {onDisconnect && (
           <button className="ghost" onClick={onDisconnect}>
-            Disconnect
+            {disconnectLabel}
           </button>
         )}
       </div>

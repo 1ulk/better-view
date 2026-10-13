@@ -90,6 +90,12 @@ public final class ClipCache {
         }
     }
 
+    /** Whether the whole clip is on the phone (playable with no camera). Starts nothing. */
+    public boolean isCached(String url, long length) {
+        File file = new File(folder, key(url, length) + ".mp4");
+        return doneMarker(file).exists() && file.length() >= length;
+    }
+
     /** Stop downloading this clip and delete what we have (before deleting it on the camera). */
     public synchronized void forget(String url) {
         ClipDownload download = downloads.remove(url);

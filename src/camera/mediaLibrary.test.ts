@@ -111,6 +111,11 @@ describe('labels and storage', () => {
     expect(olderThan(items, 1, now).map((each) => each.name)).toEqual(['edge', 'old']);
   });
 
+  it('picks out the clips cached on the phone', () => {
+    const items = [{ ...item('a', 'video'), onPhone: true }, item('b', 'video'), item('c', 'photo')];
+    expect(filterMedia(items, 'phone').map((each) => each.name)).toEqual(['a']);
+  });
+
   it('flags a card under 10% free', () => {
     // Synthetic example with less than 10% free.
     expect(storageSummary({ totalBytes: 16_000_000_000, availableBytes: 1_000_000_000 })).toMatchObject({ low: true });

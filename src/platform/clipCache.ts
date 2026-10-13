@@ -6,6 +6,7 @@
  * "Save to phone" then come from that copy.
  */
 import { registerPlugin } from '@capacitor/core';
+import type { ByteSource } from '../camera/clipGps';
 import type { CameraMediaItem } from '../camera/virbProtocol';
 import { isNativeApp } from './nativeApp';
 
@@ -19,6 +20,7 @@ interface ClipCachePlugin {
   prefetch(options: { url: string; length: number }): Promise<ClipProgress>;
   progress(options: { url: string; length: number }): Promise<ClipProgress>;
   forget(options: { url: string }): Promise<void>;
+  cached(options: { clips: Array<{ url: string; length: number }> }): Promise<{ urls: string[] }>;
 }
 
 const ClipCache = registerPlugin<ClipCachePlugin>('ClipCache');
@@ -51,6 +53,31 @@ export function prefetchClip(item: CameraMediaItem): Promise<ClipProgress> {
 
 export function clipProgress(item: CameraMediaItem): Promise<ClipProgress> {
   return ClipCache.progress({ url: item.url, length: item.sizeBytes! });
+}
+
+/** Which of `items` are wholly on the phone, so they play with no camera. */
+export async function clipsOnPhone(items: CameraMediaItem[]): Promise<Set<string>> {
+  const clips = items.filter(canCache).map((item) => ({ url: item.url, length: item.sizeBytes! }));
+  if (clips.length === 0) return new Set();
+  const { urls } = await ClipCache.cached({ clips }).catch(() => ({ urls: [] as string[] }));
+  return new Set(urls);
+}
+
+/**
+ * Read a clip that's on the phone through the local server. Uses the
+ * WebView's own fetch (Capacitor replaces `fetch` with one that sends
+ * everything through native code as text).
+ */
+export function phoneCopy(item: CameraMediaItem, serverPort: number): ByteSource {
+  const url = playbackUrl(item, serverPort);
+  const webFetch = (window as unknown as { CapacitorWebFetch?: typeof fetch }).CapacitorWebFetch ?? fetch;
+  return {
+    length: item.sizeBytes!,
+    read: async (start, end) => {
+      const response = await webFetch(url, { headers: { Range: `bytes=${start}-${end - 1}` } });
+      return new Uint8Array(await response.arrayBuffer());
+    },
+  };
 }
 
 /** Drop the phone's copies (and stop their downloads), so the camera will delete the files. */

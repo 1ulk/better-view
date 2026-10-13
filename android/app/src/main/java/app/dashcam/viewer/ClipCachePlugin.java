@@ -1,5 +1,6 @@
 package app.dashcam.viewer;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -7,6 +8,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.IOException;
+
+import org.json.JSONObject;
 
 import app.dashcam.viewer.clipcache.ClipDownload;
 
@@ -63,6 +66,23 @@ public class ClipCachePlugin extends Plugin {
         } catch (IOException error) {
             call.reject(error.getMessage());
         }
+    }
+
+    /** Which of `clips` ([{url, length}]) are fully on the phone, for browsing offline. */
+    @PluginMethod
+    public void cached(PluginCall call) {
+        JSArray clips = call.getArray("clips", new JSArray());
+        JSArray onPhone = new JSArray();
+        for (int i = 0; i < clips.length(); i++) {
+            JSONObject clip = clips.optJSONObject(i);
+            if (clip == null) continue;
+            String url = clip.optString("url", null);
+            long length = clip.optLong("length", 0L);
+            if (url != null && length > 0 && Clips.cache(getContext()).isCached(url, length)) onPhone.put(url);
+        }
+        JSObject result = new JSObject();
+        result.put("urls", onPhone);
+        call.resolve(result);
     }
 
     private static JSObject describe(ClipDownload download) {

@@ -96,6 +96,7 @@ public class ClipServerTest {
                 }
                 out.write(chunk, 0, count);
                 position += count;
+                sleep(1); // stream at a few MB/s, like the camera, not all at once
             }
         } catch (IOException clientWentAway) {
             // The cache moved on to another part of the file.
@@ -166,6 +167,17 @@ public class ClipServerTest {
         playing.removeReader();
         cache.readerFinished(playing);
         assertFalse(cache.get(cameraUrl("GRMN0007.MP4"), LENGTH) == playing);
+    }
+
+    @Test
+    public void knowsWhichClipsAreFullyOnThePhone() throws Exception {
+        String url = clipUrl("GRMN0009.MP4");
+        assertFalse(cache.isCached(cameraUrl("GRMN0009.MP4"), LENGTH));
+        fetch(url, "bytes=0-99");
+        assertFalse(cache.isCached(cameraUrl("GRMN0009.MP4"), LENGTH)); // only part of it yet
+        fetch(url, null);
+        waitUntilComplete(url);
+        assertTrue(cache.isCached(cameraUrl("GRMN0009.MP4"), LENGTH));
     }
 
     @Test

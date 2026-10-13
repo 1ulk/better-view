@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { STEP_LABELS, type ConnectStep } from '../../camera/connectFlow';
 import { rememberedCamera } from '../../bluetooth/cameraBluetooth';
 import { lastVisit } from '../../camera/lastVisit';
+import { savedLists } from '../../camera/mediaListCache';
 import { isNativeApp } from '../../platform/nativeApp';
 import { Card, ErrorCallout, Notice } from '../shared';
 import { DEFAULT_CAMERA_ADDRESS, type CameraState } from './useCamera';
@@ -65,9 +66,40 @@ export function CameraConnect({ camera }: { camera: CameraState }) {
         <ErrorCallout error={camera.error && !/cancel/i.test(camera.error.message) ? camera.error : null} />
       </Card>
 
+      <OnThisPhone camera={camera} />
       {native && rememberedName && <QuickActions camera={camera} name={rememberedName} />}
       <OtherWays camera={camera} />
+      <p className="muted small privacy-note">
+        Works offline · No account · No tracking · Open source. The app talks only to your camera; footage and
+        locations stay on this phone.
+      </p>
     </div>
+  );
+}
+
+/** Each camera's last list, browsable with no camera: thumbnails, and clips cached here play. */
+function OnThisPhone({ camera }: { camera: CameraState }) {
+  const lists = savedLists();
+  if (lists.length === 0) return null;
+  return (
+    <Card title="On this phone" description="Look through footage without the camera. Clips cached here play offline.">
+      <ul className="saved-lists">
+        {lists.map((list) => (
+          <li key={list.camera.deviceId ?? list.camera.model}>
+            <span>
+              <strong>{list.camera.model}</strong>
+              <span className="muted small">
+                {' '}
+                · {list.items.length} items, as of {visitTime.format(list.savedAt)}
+              </span>
+            </span>
+            <button className="secondary" onClick={() => camera.browseOffline(list)} disabled={camera.pending !== null}>
+              Browse
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

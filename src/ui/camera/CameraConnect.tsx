@@ -1,16 +1,21 @@
 import { useState, type FormEvent } from 'react';
 import { STEP_LABELS, type ConnectStep } from '../../camera/connectFlow';
 import { rememberedCamera } from '../../bluetooth/cameraBluetooth';
+import { lastVisit } from '../../camera/lastVisit';
 import { isNativeApp } from '../../platform/nativeApp';
-import { Card, ErrorCallout } from '../shared';
+import { Card, ErrorCallout, Notice } from '../shared';
 import { DEFAULT_CAMERA_ADDRESS, type CameraState } from './useCamera';
+import { useVpnCheck } from './useVpnCheck';
 
 const STEPS: ConnectStep[] = ['finding', 'reading', 'switching-on', 'joining', 'waiting'];
 
+const visitTime = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+
 export function CameraConnect({ camera }: { camera: CameraState }) {
   const native = isNativeApp();
-  const connecting = camera.pending === 'bluetooth';
+  const connecting = camera.pending === 'bluetooth' || camera.pending === 'switch';
   const rememberedName = native ? rememberedCamera()?.name : undefined;
+  const vpnActive = useVpnCheck();
 
   return (
     <div className="stack">
@@ -34,12 +39,52 @@ export function CameraConnect({ camera }: { camera: CameraState }) {
           </>
         }
       >
+        {vpnActive && (
+          <Notice tone="warn" message="A VPN is on. It sends the app's traffic away from the camera, so pause it before connecting." />
+        )}
+        {!camera.step && <LastVisitSummary />}
         {camera.step && <StepList current={camera.step} active={connecting} />}
         <ErrorCallout error={camera.error && !/cancel/i.test(camera.error.message) ? camera.error : null} />
       </Card>
 
+      {native && rememberedName && <QuickActions camera={camera} />}
       <OtherWays camera={camera} />
     </div>
+  );
+}
+
+/** "Last time: Dash Cam Mini 2, Mon 18:04 · 3 events, 412 clips". */
+function LastVisitSummary() {
+  const visit = lastVisit();
+  if (!visit) return null;
+  return (
+    <p className="muted small">
+      Last time: {visit.model}, {visitTime.format(visit.at)} · {visit.events} {visit.events === 1 ? 'event' : 'events'},{' '}
+      {visit.clips} clips
+    </p>
+  );
+}
+
+/** Over Bluetooth only: quicker than joining the Wi-Fi when you just want the moment kept. */
+function QuickActions({ camera }: { camera: CameraState }) {
+  const busy = camera.pending !== null;
+  return (
+    <Card
+      title="Without Wi-Fi"
+      description="Tell the camera to keep the clip it's recording, or take a photo, over Bluetooth."
+      actions={
+        <>
+          <button className="secondary" onClick={() => camera.quickAction('photo')} disabled={busy}>
+            Take photo
+          </button>
+          <button className="secondary" onClick={() => camera.quickAction('clip')} disabled={busy}>
+            {camera.pending === 'quick' ? 'Sending…' : 'Save clip'}
+          </button>
+        </>
+      }
+    >
+      <Notice message={camera.notice} />
+    </Card>
   );
 }
 

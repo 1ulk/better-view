@@ -20,6 +20,7 @@ import {
 /** Sends one command and resolves with the camera's parsed JSON reply. */
 export type VirbTransport = (command: VirbCommand) => Promise<unknown>;
 
+const DELETE_BATCH_SIZE = 25;
 
 export class VirbClient {
   constructor(private readonly transport: VirbTransport) {}
@@ -57,8 +58,12 @@ export class VirbClient {
   }
 
   /** Delete items. The camera identifies files by path ("/DCIM/…"), not by URL. */
+  /** Deletes in batches, so "delete all loop recordings" doesn't send hundreds of paths in one request. */
   async deleteMedia(items: CameraMediaItem[]): Promise<void> {
-    await this.call(commands.deleteFiles(items.map((item) => new URL(item.url).pathname)));
+    const paths = items.map((item) => new URL(item.url).pathname);
+    for (let start = 0; start < paths.length; start += DELETE_BATCH_SIZE) {
+      await this.call(commands.deleteFiles(paths.slice(start, start + DELETE_BATCH_SIZE)));
+    }
   }
 
   async snapPicture(): Promise<void> {

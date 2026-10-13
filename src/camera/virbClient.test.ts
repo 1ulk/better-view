@@ -136,6 +136,17 @@ describe('VirbClient against the simulated camera', () => {
     expect((await client.mediaList()).some((item) => item.id === first!.id)).toBe(false);
   });
 
+  it('deletes many files in batches', async () => {
+    const camera = createSimulatedCamera();
+    const client = new VirbClient(camera.transport);
+    for (let i = 0; i < 30; i++) await client.saveVideo();
+    const clips = (await client.mediaList()).filter((item) => item.kind === 'video');
+    await client.deleteMedia(clips);
+    const deletes = camera.received.filter((command) => command.command === 'deleteFile');
+    expect(deletes.map((command) => (command.files as string[]).length)).toEqual([25, clips.length - 25]);
+    expect((await client.mediaList()).filter((item) => item.kind === 'video')).toHaveLength(0);
+  });
+
   it('saves the current clip and snaps photos', async () => {
     const { client } = connect();
     const before = (await client.mediaList()).length;

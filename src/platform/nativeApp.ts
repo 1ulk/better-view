@@ -31,6 +31,8 @@ export interface CameraWifiPlugin {
   connect(options: { ssid: string; password: string; rescan?: boolean }): Promise<CameraNetworkDetails>;
   /** Stop using the camera's network. */
   disconnect(): Promise<void>;
+  /** Whether a VPN is running, which would stop the app reaching the camera. */
+  status(): Promise<{ vpnActive: boolean }>;
   /** Fired when the camera's network goes away (e.g. the camera switched its hotspot off). */
   addListener(event: 'lost', listener: () => void): Promise<PluginListenerHandle>;
 }

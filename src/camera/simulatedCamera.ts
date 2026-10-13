@@ -12,6 +12,10 @@ interface SimulatedMedia {
   duration?: number;
   size: number;
   favorite: number;
+  /** "unsaved" (loop recording), "saved", "incident" or "parking", like a real dash cam. */
+  subtype?: string;
+  groupId?: number;
+  index?: number;
 }
 
 interface SimulatedFeature {
@@ -22,16 +26,23 @@ interface SimulatedFeature {
 
 const HOUR = 3600;
 
-/** A few days of driving: regular clips, a saved incident and a couple of photos. */
+/** A few days of driving: drives of loop recordings, a saved clip, an incident and a couple of photos. */
 function sampleMedia(now: number): SimulatedMedia[] {
   const day = 24 * HOUR;
-  const clip = (index: number, secondsAgo: number, favorite = 0): SimulatedMedia => ({
+  const clip = (
+    index: number,
+    secondsAgo: number,
+    subtype = 'unsaved',
+    drive?: { groupId: number; index: number },
+  ): SimulatedMedia => ({
     name: `GRMN${String(index).padStart(4, '0')}.MP4`,
     type: 'video',
     date: now - secondsAgo,
     duration: 60,
     size: 112_000_000,
-    favorite,
+    favorite: subtype === 'unsaved' ? 0 : 1,
+    subtype,
+    ...drive,
   });
   const photo = (index: number, secondsAgo: number): SimulatedMedia => ({
     name: `GRMN${String(index).padStart(4, '0')}.JPG`,
@@ -42,15 +53,15 @@ function sampleMedia(now: number): SimulatedMedia[] {
   });
   return [
     clip(118, 0.4 * HOUR),
-    clip(117, 0.42 * HOUR, 1),
+    clip(117, 0.42 * HOUR, 'incident'),
     photo(116, 0.5 * HOUR),
-    clip(115, 3 * HOUR),
-    clip(114, 3.02 * HOUR),
+    clip(115, 3 * HOUR, 'unsaved', { groupId: 7, index: 1 }),
+    clip(114, 3.02 * HOUR, 'unsaved', { groupId: 7, index: 0 }),
     clip(113, day + 2 * HOUR),
     photo(112, day + 2.1 * HOUR),
-    clip(111, day + 5 * HOUR, 1),
-    clip(110, 2 * day + HOUR),
-    clip(109, 2 * day + 1.02 * HOUR),
+    clip(111, day + 5 * HOUR, 'saved'),
+    clip(110, 2 * day + HOUR, 'unsaved', { groupId: 5, index: 1 }),
+    clip(109, 2 * day + 1.02 * HOUR, 'unsaved', { groupId: 5, index: 0 }),
   ];
 }
 
@@ -89,6 +100,7 @@ export function createSimulatedCamera(options: { now?: () => number } = {}): Sim
   ];
   const received: VirbCommand[] = [];
   let nextIndex = 119;
+  let availableSpace = 1_200_000_000;
 
   const urlFor = (item: SimulatedMedia) => `http://192.168.0.1:80/DCIM/100EVENT/${item.name}`;
   const ok = (body: Record<string, unknown> = {}) => ({ result: 1, ...body });
@@ -101,6 +113,7 @@ export function createSimulatedCamera(options: { now?: () => number } = {}): Sim
       duration: type === 'video' ? 60 : undefined,
       size: type === 'video' ? 112_000_000 : 1_800_000,
       favorite: type === 'video' ? 1 : 0,
+      subtype: type === 'video' ? 'saved' : undefined,
     });
   };
 
@@ -113,7 +126,7 @@ export function createSimulatedCamera(options: { now?: () => number } = {}): Sim
           ],
         });
       case 'status':
-        return ok({ state: 'recording', batteryLevel: 100, availableSpace: 1_200_000_000, totalSpace: 16_000_000_000 });
+        return ok({ state: 'recording', batteryLevel: 100, availableSpace, totalSpace: 16_000_000_000 });
       case 'mediaList':
         return ok({
           media: media.map((item) => ({ ...item, url: urlFor(item), thumbnailUrl: thumbnail(item), fileSize: item.size })),
@@ -130,7 +143,11 @@ export function createSimulatedCamera(options: { now?: () => number } = {}): Sim
         // Like the real camera: paths only; a full URL matches nothing and is refused.
         const doomed = new Set(command.files as string[]);
         const before = media.length;
-        for (let i = media.length - 1; i >= 0; i--) if (doomed.has(new URL(urlFor(media[i]!)).pathname)) media.splice(i, 1);
+        for (let i = media.length - 1; i >= 0; i--) {
+          if (!doomed.has(new URL(urlFor(media[i]!)).pathname)) continue;
+          availableSpace += media[i]!.size;
+          media.splice(i, 1);
+        }
         return media.length < before ? ok() : { result: 0 };
       }
       case 'snapPicture':

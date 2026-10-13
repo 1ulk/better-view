@@ -85,7 +85,8 @@ export function categoryLabel(item: CameraMediaItem): string | undefined {
     case 'saved':
       return 'Saved';
     default:
-      return undefined;
+      // Older firmware only flags kept clips as favourites.
+      return item.kind === 'video' && item.favorite ? 'Saved' : undefined;
   }
 }
 

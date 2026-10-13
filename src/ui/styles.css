@@ -329,6 +329,16 @@ button.danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--error) 9%, var(--surface));
 }
 
+.callout.ok {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: color-mix(in srgb, var(--ok) 9%, var(--surface));
+}
+
+.callout.warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: color-mix(in srgb, var(--warn) 9%, var(--surface));
+}
+
 /* ─── Tabs ──────────────────────────────────────────────────────────────────── */
 
 .tabs {
@@ -592,8 +602,87 @@ button.danger:hover:not(:disabled) {
   font-size: 11px;
 }
 
-.media-badge.saved {
+.media-badge.category-saved {
   color: #ffd166;
+}
+
+.media-badge.category-incident {
+  color: #ff8a80;
+}
+
+.media-badge.category-parking {
+  color: #b3e5fc;
+}
+
+.media-tile.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.media-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+}
+
+.media-tile.selected .media-check {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.media-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ─── Camera: storage ───────────────────────────────────────────────────────── */
+
+.storage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.storage-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.storage-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.storage-bar.low span {
+  background: var(--warn);
+}
+
+button.link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+}
+
+button.link:hover:not(:disabled) {
+  background: none;
 }
 
 /* ─── Camera: viewer ────────────────────────────────────────────────────────── */

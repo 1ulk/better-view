@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { humanizeFeatureName, type CameraFeature } from '../../camera/virbProtocol';
+import { featureName, featureValueLabel } from '../../camera/featureLabels';
+import type { CameraFeature } from '../../camera/virbProtocol';
 import type { VirbClient } from '../../camera/virbClient';
 import { Card, ErrorCallout, useAsyncAction } from '../shared';
 
@@ -24,7 +25,7 @@ export function CameraSettings({ client }: { client: VirbClient }) {
           {features.map((feature) => (
             <div key={feature.id}>
               <dt>
-                <label htmlFor={`feature-${feature.id}`}>{humanizeFeatureName(feature.id)}</label>
+                <label htmlFor={`feature-${feature.id}`}>{featureName(feature.id)}</label>
               </dt>
               <dd>
                 <FeatureControl feature={feature} disabled={pending !== null} onChange={(value) => update(feature, value)} />
@@ -52,7 +53,7 @@ function FeatureControl({ feature, disabled, onChange }: FeatureControlProps) {
         <select id={id} value={feature.value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
           {feature.options.map((option) => (
             <option key={option} value={option}>
-              {option}
+              {featureValueLabel(feature.id, option)}
             </option>
           ))}
         </select>
@@ -71,7 +72,7 @@ function FeatureControl({ feature, disabled, onChange }: FeatureControlProps) {
     case 'readonly':
       return (
         <span id={id} className="muted">
-          {feature.value === '1' ? 'On' : feature.value === '0' ? 'Off' : feature.value}
+          {feature.value === '1' ? 'On' : feature.value === '0' ? 'Off' : featureValueLabel(feature.id, feature.value)}
         </span>
       );
   }

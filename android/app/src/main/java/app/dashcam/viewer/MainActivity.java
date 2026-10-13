@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Plugins that live in this app (rather than an npm package) are registered by hand.
         registerPlugin(CameraWifiPlugin.class);
+        registerPlugin(MediaSaverPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

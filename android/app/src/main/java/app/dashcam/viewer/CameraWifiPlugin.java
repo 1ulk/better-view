@@ -85,6 +85,14 @@ public class CameraWifiPlugin extends Plugin {
         handler.postDelayed(rescan ? this::rescanOrGiveUp : this::giveUpIfPending, rescan ? RESCAN_INTERVAL_MS : TIMEOUT_MS);
     }
 
+    /** Checked before connecting, so a VPN can be flagged up front. */
+    @PluginMethod
+    public void status(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("vpnActive", isVpnActive(connectivity()));
+        call.resolve(result);
+    }
+
     @PluginMethod
     public void disconnect(PluginCall call) {
         release();

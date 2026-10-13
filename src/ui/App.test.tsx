@@ -61,6 +61,46 @@ describe('footage', () => {
     expect(screen.queryByRole('button', { name: 'Video GRMN0117.MP4' })).not.toBeInTheDocument();
   });
 
+  it('labels events and shows where a clip sits in its drive', async () => {
+    const user = await openDemoCamera();
+    const incident = screen.getByRole('button', { name: 'Video GRMN0117.MP4' });
+    expect(within(incident).getByText('Incident')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Video GRMN0115.MP4' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Clip 2 of 2 in this drive');
+  });
+
+  it('selects several items and deletes them together', async () => {
+    const user = await openDemoCamera();
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await user.click(screen.getByRole('button', { name: 'Video GRMN0118.MP4' }));
+    await user.click(screen.getByRole('button', { name: 'Photo GRMN0116.JPG' }));
+    expect(screen.getByText(/2 selected/)).toBeInTheDocument();
+    // Selecting doesn't open the viewer.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Delete 2' }));
+    await user.click(screen.getByRole('button', { name: 'Really delete 2 items?' }));
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Video GRMN0118.MP4' })).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Photo GRMN0116.JPG' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Select' })).toBeInTheDocument();
+  });
+
+  it('warns when the card is nearly full and clears loop recordings', async () => {
+    const user = await openDemoCamera();
+    // The demo camera has 1.2 GB of 16 GB free.
+    expect(await screen.findByRole('meter', { name: 'Card space used' })).toHaveAttribute('aria-valuenow', '93');
+    expect(screen.getByText(/card is nearly full/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Review loop recordings' }));
+    expect(screen.getByRole('radio', { name: /loop recordings/i })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Delete all loop recordings' }));
+    await user.click(screen.getByRole('button', { name: 'Delete 6 items (672 MB)?' }));
+
+    await vi.waitFor(() => expect(screen.queryAllByRole('button', { name: /^Video GRMN/ })).toHaveLength(0));
+    await vi.waitFor(() => expect(screen.queryByText(/card is nearly full/)).not.toBeInTheDocument());
+  });
+
   it('closes the viewer with Escape', async () => {
     const user = await openDemoCamera();
     await user.click(screen.getByRole('button', { name: 'Video GRMN0118.MP4' }));

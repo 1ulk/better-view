@@ -1,0 +1,67 @@
+import { formatBytes, storageSummary } from '../../camera/mediaLibrary';
+import { Card, ErrorCallout, Notice } from '../shared';
+import type { CameraState } from './useCamera';
+
+/** The camera's name, how full its card is, and what you can ask it to do. */
+export function CameraSummary({ camera, onShowLoop }: { camera: CameraState; onShowLoop(): void }) {
+  const { info, address } = camera.connection!;
+  const busy = camera.pending !== null;
+  const storage = storageSummary(camera.status);
+
+  return (
+    <Card
+      title={info.model}
+      description={[info.firmware && `Firmware ${info.firmware}`, address].filter(Boolean).join(' · ')}
+      actions={
+        <>
+          <button onClick={camera.saveVideo} disabled={busy} title="Keep the clip the camera is recording now">
+            {camera.pending === 'save' ? 'Saving…' : 'Save current clip'}
+          </button>
+          <button className="secondary" onClick={camera.snapPicture} disabled={busy}>
+            {camera.pending === 'snap' ? 'Taking…' : 'Take photo'}
+          </button>
+          <button className="secondary" onClick={camera.refresh} disabled={busy}>
+            {camera.pending === 'refresh' ? 'Refreshing…' : 'Refresh'}
+          </button>
+          {camera.otherCameras.map((network) => (
+            <button key={network.ssid} className="secondary" onClick={() => camera.switchCamera(network)} disabled={busy}>
+              Switch to {network.ssid}
+            </button>
+          ))}
+        </>
+      }
+    >
+      {storage && (
+        <div className="storage">
+          <div
+            className={storage.low ? 'storage-bar low' : 'storage-bar'}
+            role="meter"
+            aria-label="Card space used"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(storage.usedFraction * 100)}
+          >
+            <span style={{ width: `${storage.usedFraction * 100}%` }} />
+          </div>
+          <span className="muted small">
+            {formatBytes(storage.availableBytes)} free of {formatBytes(storage.totalBytes)}
+          </span>
+        </div>
+      )}
+      {storage?.low && (
+        <Notice
+          tone="warn"
+          message={
+            <>
+              The card is nearly full, so the camera is overwriting its oldest loop recordings.{' '}
+              <button className="link" onClick={onShowLoop}>
+                Review loop recordings
+              </button>
+            </>
+          }
+        />
+      )}
+      <ErrorCallout error={camera.error} />
+    </Card>
+  );
+}

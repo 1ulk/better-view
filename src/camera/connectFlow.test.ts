@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CameraBluetooth } from '../bluetooth/cameraBluetooth';
 import { NETWORK_INFO_CHARACTERISTIC, WIFI_ON_CHARACTERISTIC } from '../bluetooth/cameraWifi';
 import { fromHex } from '../../tests/hex';
-import { runConnectFlow, type ConnectStep } from './connectFlow';
+import { runConnectFlow, runJoinFlow, type ConnectStep } from './connectFlow';
 
 const NETWORK_INFO = fromHex(
   '02 00 00 00 00 01 54 45 53 54 70 61 73 73 30 31 44 43 20 4D 69 6E 69 32 2D 30 30 30 30 31 00',
@@ -50,7 +50,9 @@ describe('runConnectFlow', () => {
     expect(camera.state.wifiOn).toBe(true);
     expect(joinWifi).toHaveBeenCalledWith({ ssid: 'DC Mini2-00001', password: 'TESTpass01', mac: '02:00:00:00:00:01' });
     expect(openFootage).toHaveBeenCalledTimes(3);
+    expect(openFootage).toHaveBeenCalledWith(result.network);
     expect(result.network.ssid).toBe('DC Mini2-00001');
+    expect(result.linkedCameras).toEqual([]);
   });
 
   it('leaves the hotspot alone when it is already on', async () => {
@@ -80,5 +82,29 @@ describe('runConnectFlow', () => {
       }),
     ).rejects.toThrow('camera not answering');
     expect(camera.state.disconnected).toBe(true);
+  });
+});
+
+describe('runJoinFlow', () => {
+  it('joins a linked camera it already knows the Wi-Fi details of', async () => {
+    const linked = { ssid: 'DC67W-00002', password: 'secret', mac: '00:00:00:00:00:01' };
+    const steps: ConnectStep[] = [];
+    const joinWifi = vi.fn(async () => undefined);
+    const openFootage = vi.fn(async () => undefined);
+    await runJoinFlow(linked, { joinWifi, openFootage, onStep: (step) => steps.push(step) });
+    expect(steps).toEqual(['joining', 'waiting', 'connected']);
+    expect(joinWifi).toHaveBeenCalledWith(linked);
+    expect(openFootage).toHaveBeenCalledWith(linked);
+  });
+
+  it("doesn't wait for footage when the hotspot can't be joined", async () => {
+    const openFootage = vi.fn(async () => undefined);
+    const joinWifi = async () => {
+      throw new Error("Couldn't find the camera's Wi-Fi");
+    };
+    await expect(
+      runJoinFlow({ ssid: 'DC67W-00002', password: 'secret', mac: '' }, { joinWifi, openFootage, onStep: () => undefined }),
+    ).rejects.toThrow("Couldn't find");
+    expect(openFootage).not.toHaveBeenCalled();
   });
 });

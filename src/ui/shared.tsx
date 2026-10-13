@@ -70,6 +70,43 @@ export function Tabs<Id extends string>({ tabs, selected, onSelect }: TabsProps<
   );
 }
 
+interface ConfirmButtonProps {
+  children: ReactNode;
+  /** Shown after the first tap; the second tap runs `onConfirm`. */
+  confirm: ReactNode;
+  busy: boolean;
+  busyLabel: ReactNode;
+  disabled?: boolean;
+  onConfirm(): void;
+}
+
+/** A button for destructive actions: tap once to arm it, again to go ahead. */
+export function ConfirmButton({ children, confirm, busy, busyLabel, disabled, onConfirm }: ConfirmButtonProps) {
+  const [armed, setArmed] = useState(false);
+  if (!armed && !busy) {
+    return (
+      <button className="secondary" onClick={() => setArmed(true)} disabled={disabled}>
+        {children}
+      </button>
+    );
+  }
+  return (
+    <button className="danger" onClick={onConfirm} disabled={busy || disabled}>
+      {busy ? busyLabel : confirm}
+    </button>
+  );
+}
+
+/** A non-error message: `ok` for "that worked", `warn` for something to sort out. */
+export function Notice({ message, tone = 'ok' }: { message: ReactNode; tone?: 'ok' | 'warn' }) {
+  if (!message) return null;
+  return (
+    <p className={`callout ${tone}`} aria-live="polite">
+      {message}
+    </p>
+  );
+}
+
 export function ErrorCallout({ error }: { error: Error | string | null }) {
   if (!error) return null;
   return (

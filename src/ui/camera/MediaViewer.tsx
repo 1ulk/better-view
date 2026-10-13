@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { formatBytes, formatDuration } from '../../camera/mediaLibrary';
+import { driveOf, formatBytes, formatDuration, nextInDrive } from '../../camera/mediaLibrary';
 import type { CameraMediaItem } from '../../camera/virbProtocol';
 import { isNativeApp } from '../../platform/nativeApp';
 import { ChevronIcon, CloseIcon } from '../icons';
+import { ConfirmButton, ErrorCallout } from '../shared';
+import { useSaveToPhone } from './useSaveToPhone';
 
 interface MediaViewerProps {
   items: CameraMediaItem[];
@@ -22,7 +24,6 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
   const previous = items[index - 1];
   const next = items[index + 1];
   // The parent keys this component by item, so this state starts fresh for every item.
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [playbackFailed, setPlaybackFailed] = useState(false);
 
   useEffect(() => {
@@ -36,11 +37,14 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
   }, [previous, next, onClose, onNavigate]);
 
   if (!item) return null;
+  // A drive is recorded as one-minute clips; play straight on into the next one.
+  const drive = driveOf(items, item);
+  const nextClip = nextInDrive(items, item);
   const details = [
     item.date && fullDate.format(item.date),
     item.durationSeconds !== undefined && formatDuration(item.durationSeconds),
     item.sizeBytes !== undefined && formatBytes(item.sizeBytes),
-    item.favorite && 'Event',
+    drive.length > 1 && `Clip ${drive.indexOf(item) + 1} of ${drive.length} in this drive`,
   ].filter(Boolean);
 
   return (
@@ -55,13 +59,14 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
               autoPlay
               playsInline
               preload="auto"
+              onEnded={() => nextClip && onNavigate(nextClip.id)}
               onError={() => setPlaybackFailed(true)}
             />
           )}
           {item.kind === 'video' && playbackFailed && (
             <div className="viewer-message">
               {item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" />}
-              <p>{isDemo ? 'Demo clips have no footage.' : "This clip can't be played in the browser. Download it instead."}</p>
+              <p>{isDemo ? 'Demo clips have no footage.' : "This clip can't be played here. Save it to the phone instead."}</p>
             </div>
           )}
           {item.kind !== 'video' && <img src={item.url} alt={item.name} />}
@@ -84,21 +89,16 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
             <div className="muted small">{details.join(' · ')}</div>
           </div>
           <div className="button-row">
-            {/* The app's WebView can't save links; downloading is browser-only for now. */}
-            {!isNativeApp() && (
+            {isNativeApp() && !isDemo ? (
+              <SaveButtons item={item} />
+            ) : (
               <a className="button secondary" href={item.url} download={item.name}>
                 Download
               </a>
             )}
-            {confirmingDelete ? (
-              <button className="danger" onClick={() => onDelete(item)} disabled={deleting}>
-                {deleting ? 'Deleting…' : 'Really delete?'}
-              </button>
-            ) : (
-              <button className="secondary" onClick={() => setConfirmingDelete(true)}>
-                Delete
-              </button>
-            )}
+            <ConfirmButton confirm="Really delete?" busy={deleting} busyLabel="Deleting…" onConfirm={() => void onDelete(item)}>
+              Delete
+            </ConfirmButton>
             <button className="icon-button" aria-label="Close" onClick={onClose}>
               <CloseIcon />
             </button>
@@ -107,4 +107,34 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
       </div>
     </div>
   );
+}
+
+/** "Save to phone" with progress, then "Share" once it's in the gallery. */
+function SaveButtons({ item }: { item: CameraMediaItem }) {
+  const { state, save, share } = useSaveToPhone(item);
+  switch (state.stage) {
+    case 'idle':
+      return (
+        <button className="secondary" onClick={save}>
+          Save to phone
+        </button>
+      );
+    case 'saving':
+      return (
+        <button className="secondary" disabled>
+          Saving {Math.round(state.fraction * 100)}%
+        </button>
+      );
+    case 'saved':
+      return <button onClick={share}>Share</button>;
+    case 'failed':
+      return (
+        <>
+          <ErrorCallout error={state.error} />
+          <button className="secondary" onClick={save}>
+            Try again
+          </button>
+        </>
+      );
+  }
 }

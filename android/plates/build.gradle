@@ -1,0 +1,28 @@
+// Number plate reading, as plain Java: the app runs it on the phone, and its
+// tests run it on the computer, with the same ONNX Runtime API on both.
+apply plugin: 'java-library'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+dependencies {
+    // The app supplies ONNX Runtime for Android at run time; this is just its (identical) Java API.
+    compileOnly "com.microsoft.onnxruntime:onnxruntime:$onnxRuntimeDesktopVersion"
+    testImplementation "com.microsoft.onnxruntime:onnxruntime:$onnxRuntimeDesktopVersion"
+    testImplementation "junit:junit:$junitVersion"
+}
+
+test {
+    // Tests load the models the app ships.
+    systemProperty 'plates.models', file('../app/src/main/assets/plates').absolutePath
+    // Real clips for the local-only sample tests (never committed: they show other people's plates).
+    systemProperty 'plates.samples', file('../../samples').absolutePath
+    testLogging {
+        events 'failed'
+        showStandardStreams = true
+        exceptionFormat 'full'
+    }
+}

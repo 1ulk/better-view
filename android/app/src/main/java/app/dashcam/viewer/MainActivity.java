@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CameraWifiPlugin.class);
         registerPlugin(MediaSaverPlugin.class);
         registerPlugin(ClipCachePlugin.class);
+        registerPlugin(PlateReaderPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

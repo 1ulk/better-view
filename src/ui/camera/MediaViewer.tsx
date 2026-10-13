@@ -5,7 +5,9 @@ import { isNativeApp } from '../../platform/nativeApp';
 import { ChevronIcon, CloseIcon } from '../icons';
 import { ConfirmButton, ErrorCallout } from '../shared';
 import { zoomTransform } from './pinchZoom';
+import { canReadPlates, readPlates } from '../../platform/plateReader';
 import { RouteSketch, SpeedBadge } from './ClipGps';
+import { PlatesPanel } from './PlatesPanel';
 import { useGpsTrack } from './useGpsTrack';
 import { usePinchZoom } from './usePinchZoom';
 import { usePlayback } from './usePlayback';
@@ -61,6 +63,14 @@ export function MediaViewer({ items, openId, isDemo, offline, deleting, onNaviga
   };
 
   // The camera won't delete a file it's still streaming, so stop the player first.
+  /** Show the moment a plate was clearest: there, paused. */
+  const showMoment = (seconds: number) => {
+    const player = video.current;
+    if (!player) return;
+    player.pause();
+    player.currentTime = seconds;
+  };
+
   const deleteItem = () => {
     const player = video.current;
     if (player) {
@@ -173,6 +183,9 @@ export function MediaViewer({ items, openId, isDemo, offline, deleting, onNaviga
             </button>
           </div>
         </div>
+        {!isDemo && !onCameraOnly && canReadPlates(item) && (
+          <PlatesPanel item={item} read={readPlates} onShow={showMoment} />
+        )}
       </div>
     </div>
   );

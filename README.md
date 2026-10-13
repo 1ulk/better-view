@@ -16,7 +16,8 @@ Also: how full the card is (with a warning when it's nearly full), select-and-de
 - **Browse without the camera.** The last list from each camera, with thumbnails, is kept on the phone ("On this phone" on the connect screen). Clips you've watched in full quality or saved play with the camera switched off, speed and route included.
 - **Your footage and locations stay on your phone.** Thumbnails, the clip list and cached clips are kept in the app's private storage. Speed and route are read from the clip's own GPS track, on the phone, and drawn without map tiles. "Open in maps" hands one spot to a map app of your choice, only when you tap it; open-source apps like [Organic Maps](https://organicmaps.app) and [OsmAnd](https://osmand.net) work offline too.
 - **No location permission** on Android 12 and later. Android 10–11 require it for any Bluetooth scan; the app never reads your location.
-- **Open source.** All of it, including the reverse-engineered protocol in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+- **Plates are read on the phone, one clip at a time.** "Read plates" lists the plates in a clip you choose, with pictures and car colours, using open-source models inside the app. There's no scanning of all footage and no list across clips; results stay with that clip and go when it's deleted. See [docs/PLATES.md](docs/PLATES.md).
+- **Open source.** All of it, including the reverse-engineered protocol in [docs/PROTOCOL.md](docs/PROTOCOL.md). Third-party licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Clips saved or shared from the app are the camera's original files, and include its GPS track.
 
@@ -69,7 +70,10 @@ src/
   platform/    What only the Android app can do (joining the camera's Wi-Fi, saving to the gallery)
   ui/          React components
 android/       Capacitor's Android project; app/src/main/java/app/dashcam/viewer/ has the native plugins:
-               CameraWifiPlugin (joins the hotspot) and MediaSaverPlugin (saves footage to the gallery)
+               CameraWifiPlugin (joins the hotspot), MediaSaverPlugin (saves to the gallery),
+               ClipCachePlugin (plays and keeps clips on the phone), PlateReaderPlugin (reads plates)
+android/plates/  Number plate reading in plain Java, tested on the computer (docs/PLATES.md)
+tools/         Helpers for development (extracting sample frames)
 docs/PROTOCOL.md   Everything learned from the APK, with evidence
 ```
 

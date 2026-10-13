@@ -61,6 +61,8 @@ describe('offline', () => {
 
 describe('footage', () => {
   it('groups footage by day and filters it', async () => {
+    // Midday, so the demo's newest clips (minutes old) are on "Today" whenever the test runs.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 13, 12, 0) });
     const user = await openDemoCamera();
     expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Video GRMN/ }).length).toBeGreaterThan(3);
@@ -74,6 +76,7 @@ describe('footage', () => {
     expect(screen.getAllByRole('button', { name: /^Video GRMN/ })).toHaveLength(2);
     await user.click(screen.getByRole('radio', { name: /loop recordings/i }));
     expect(screen.getAllByRole('button', { name: /^Video GRMN/ })).toHaveLength(6);
+    vi.useRealTimers();
   });
 
   it('opens a clip, steps through items, and deletes after confirming', async () => {

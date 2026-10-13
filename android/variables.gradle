@@ -11,6 +11,9 @@ ext {
     coreSplashScreenVersion = '1.2.0'
     androidxWebkitVersion = '1.14.0'
     junitVersion = '4.13.2'
+    onnxRuntimeVersion = '1.31.0'
+    // For the plate tests on a computer: the last desktop build that still runs on Intel Macs (same Java API).
+    onnxRuntimeDesktopVersion = '1.23.2'
     androidxJunitVersion = '1.3.0'
     androidxEspressoCoreVersion = '3.7.0'
     cordovaAndroidVersion = '14.0.1'

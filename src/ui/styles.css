@@ -675,6 +675,70 @@ button.danger:hover:not(:disabled) {
   gap: 10px;
 }
 
+.plates {
+  border-top: 1px solid var(--border);
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plates-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.plate-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 6px;
+  text-align: left;
+  background: var(--surface-raised);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.plate:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.plate img {
+  width: 132px;
+  height: auto;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.plate-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.plate-text strong {
+  font: 700 18px/1.2 var(--mono);
+  letter-spacing: 0.04em;
+}
+
+.plate-text strong.unclear {
+  color: var(--muted);
+}
+
 .privacy-note {
   text-align: center;
   padding: 4px 12px;

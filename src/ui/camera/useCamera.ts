@@ -11,6 +11,7 @@ import { cameraLabels, knownCameraModels, rememberCameraModel } from '../../came
 import { runConnectFlow, runJoinFlow, type ConnectStep, type JoinFlowDeps } from '../../camera/connectFlow';
 import { rememberVisit } from '../../camera/lastVisit';
 import { loadMediaList, saveMediaList, type SavedList } from '../../camera/mediaListCache';
+import { forgetPlates } from '../../camera/plateStore';
 import { createSimulatedCamera, DEMO_CAMERAS } from '../../camera/simulatedCamera';
 import { httpTransport, VirbClient } from '../../camera/virbClient';
 import type { CameraInfo, CameraMediaItem, CameraStatus } from '../../camera/virbProtocol';
@@ -339,6 +340,7 @@ export function useCamera() {
       thenRefresh('delete', async (client) => {
         await forgetClips(items);
         await client.deleteMedia(items);
+        forgetPlates(items); // plates read from a clip go with it
       }),
     disconnect,
   };

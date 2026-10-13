@@ -33,6 +33,10 @@ android {
             }
         }
     }
+    testOptions {
+        // android.util.Log is a no-op in JVM unit tests rather than an error.
+        unitTests.returnDefaultValues = true
+    }
     buildTypes {
         release {
             if (keystorePropertiesFile.exists()) signingConfig signingConfigs.release

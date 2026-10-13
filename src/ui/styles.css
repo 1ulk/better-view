@@ -741,6 +741,35 @@ button.link:hover:not(:disabled) {
   display: block;
 }
 
+.zoom-frame {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  /* The page mustn't scroll or zoom under the fingers; the video does. */
+  touch-action: none;
+}
+
+.zoom-frame video {
+  transform-origin: center;
+  will-change: transform;
+}
+
+.zoom-badge {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+}
+
 .viewer-message {
   display: grid;
   place-items: center;

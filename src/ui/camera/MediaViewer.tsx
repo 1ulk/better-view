@@ -4,6 +4,9 @@ import type { CameraMediaItem } from '../../camera/virbProtocol';
 import { isNativeApp } from '../../platform/nativeApp';
 import { ChevronIcon, CloseIcon } from '../icons';
 import { ConfirmButton, ErrorCallout } from '../shared';
+import { zoomTransform } from './pinchZoom';
+import { usePinchZoom } from './usePinchZoom';
+import { usePlayback } from './usePlayback';
 import { useSaveToPhone, type SaveState } from './useSaveToPhone';
 
 interface MediaViewerProps {
@@ -27,6 +30,8 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
   const [playbackFailed, setPlaybackFailed] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const saving = useSaveToPhone(item);
+  const playback = usePlayback(item ?? items[0]!, isDemo, video);
+  const { frame, zoom, zoomed, ...zoomGestures } = usePinchZoom();
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -65,29 +70,46 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
     item.durationSeconds !== undefined && formatDuration(item.durationSeconds),
     item.sizeBytes !== undefined && formatBytes(item.sizeBytes),
     drive.length > 1 && `Clip ${drive.indexOf(item) + 1} of ${drive.length} in this drive`,
+    playback.quality === 'preview' &&
+      `Preview quality · HD ${playback.fullFraction === undefined ? 'loading' : `${Math.round(playback.fullFraction * 100)}%`}`,
   ].filter(Boolean);
 
   return (
     <div className="viewer-backdrop" onClick={onClose}>
-      <div className="viewer" role="dialog" aria-modal="true" aria-label={item.name} onClick={(event) => event.stopPropagation()}>
+      <div
+        className="viewer"
+        role="dialog"
+        aria-modal="true"
+        aria-label={item.name}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="viewer-stage">
-          {item.kind === 'video' && !playbackFailed && (
-            <video
-              ref={video}
-              src={item.url}
-              poster={item.thumbnailUrl}
-              controls
-              autoPlay
-              playsInline
-              preload="auto"
-              onEnded={() => nextClip && onNavigate(nextClip.id)}
-              onError={() => setPlaybackFailed(true)}
-            />
+          {item.kind === 'video' && !playbackFailed && playback.src && (
+            <div className="zoom-frame" ref={frame} {...zoomGestures}>
+              <video
+                ref={video}
+                src={playback.src}
+                poster={item.thumbnailUrl}
+                style={{ transform: zoomTransform(zoom) }}
+                // Zoomed, the built-in controls would be magnified off screen; double-tap zooms back out to them.
+                controls={!zoomed}
+                autoPlay
+                playsInline
+                preload="auto"
+                onEnded={() => nextClip && onNavigate(nextClip.id)}
+                onError={() => !playback.onError() && setPlaybackFailed(true)}
+              />
+              {zoomed && <span className="zoom-badge">{zoom.scale.toFixed(1)}× · double-tap to zoom out</span>}
+            </div>
           )}
           {item.kind === 'video' && playbackFailed && (
             <div className="viewer-message">
               {item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" />}
-              <p>{isDemo ? 'Demo clips have no footage.' : "This clip can't be played here. Save it to the phone instead."}</p>
+              <p>
+                {isDemo
+                  ? 'Demo clips have no footage.'
+                  : "This clip can't be played here. Save it to the phone instead."}
+              </p>
             </div>
           )}
           {item.kind !== 'video' && <img src={item.url} alt={item.name} />}

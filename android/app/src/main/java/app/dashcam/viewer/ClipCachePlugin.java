@@ -1,0 +1,82 @@
+package app.dashcam.viewer;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.io.IOException;
+
+import app.dashcam.viewer.clipcache.ClipDownload;
+
+/**
+ * Plays clips through a cache on the phone (see clipcache/ClipServer): the
+ * web side asks for the local server's port and points the video player at it.
+ */
+@CapacitorPlugin(name = "ClipCache")
+public class ClipCachePlugin extends Plugin {
+
+    @PluginMethod
+    public void server(PluginCall call) {
+        try {
+            JSObject result = new JSObject();
+            result.put("port", Clips.server(getContext()).port());
+            call.resolve(result);
+        } catch (IOException error) {
+            call.reject("Couldn't start the clip player: " + error.getMessage());
+        }
+    }
+
+    /**
+     * Start copying a clip's full-quality file to the phone while the viewer
+     * plays its preview, so it can switch to full quality and save instantly.
+     */
+    @PluginMethod
+    public void prefetch(PluginCall call) {
+        String url = call.getString("url");
+        long length = call.getData().optLong("length", 0L);
+        if (url == null || length <= 0) {
+            call.reject("url and length are required");
+            return;
+        }
+        try {
+            ClipDownload download = Clips.cache(getContext()).get(url, length);
+            download.prioritize(0);
+            call.resolve(describe(download));
+        } catch (IOException error) {
+            call.reject("Couldn't start downloading: " + error.getMessage());
+        }
+    }
+
+    /** How much of a clip's full-quality file is on the phone. */
+    @PluginMethod
+    public void progress(PluginCall call) {
+        String url = call.getString("url");
+        long length = call.getData().optLong("length", 0L);
+        if (url == null || length <= 0) {
+            call.reject("url and length are required");
+            return;
+        }
+        try {
+            call.resolve(describe(Clips.cache(getContext()).get(url, length)));
+        } catch (IOException error) {
+            call.reject(error.getMessage());
+        }
+    }
+
+    private static JSObject describe(ClipDownload download) {
+        JSObject result = new JSObject();
+        result.put("bytes", download.downloadedBytes());
+        result.put("complete", download.isComplete());
+        return result;
+    }
+
+    /** Stop downloading a clip and drop the phone's copy, so the camera will let it be deleted. */
+    @PluginMethod
+    public void forget(PluginCall call) {
+        String url = call.getString("url");
+        if (url != null) Clips.cache(getContext()).forget(url);
+        call.resolve();
+    }
+}

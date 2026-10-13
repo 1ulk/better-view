@@ -80,6 +80,7 @@ describe('synthetic replies in the Mini 2 format', () => {
   it('reads size, date, thumbnail support and loop vs kept footage', () => {
     const [clip, saved] = parseMediaList({ media: [loopClip, { ...loopClip, subtype: 'saved', url: loopClip.url + '2' }] });
     expect(clip).toMatchObject({ kind: 'video', sizeBytes: 58000000, canQueryThumbnail: true, favorite: false });
+    expect(clip!.previewUrl).toBe('http://192.168.0.1/DCIM/100UNSVD/GRMN0001.GLV');
     expect(clip!.date?.toISOString()).toBe('2023-11-14T22:13:20.000Z');
     expect(saved!.favorite).toBe(true);
   });

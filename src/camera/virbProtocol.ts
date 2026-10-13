@@ -74,6 +74,13 @@ export interface CameraMediaItem {
   name: string;
   kind: MediaKind;
   url: string;
+  /**
+   * The camera's low-res copy of a clip (`lowResVideoPath`, a 640×368 ".GLV"
+   * MP4 about 14× smaller). It starts playing almost at once, while the full
+   * file needs about real time to come over the camera's Wi-Fi. Not every
+   * clip has one.
+   */
+  previewUrl?: string;
   thumbnailUrl?: string;
   /** The camera can render a thumbnail on request (`thumbQuery`). */
   canQueryThumbnail: boolean;
@@ -165,6 +172,16 @@ function parseDate(value: unknown): Date | undefined {
   return parsed && !Number.isNaN(parsed.getTime()) ? parsed : undefined;
 }
 
+/** `path` as a full URL on the same camera as `base` (the Mini 2 already sends full URLs). */
+function absoluteUrl(path: string | undefined, base: string): string | undefined {
+  if (!path) return undefined;
+  try {
+    return new URL(path, base).toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export function parseMediaList(response: Json): CameraMediaItem[] {
   const media = Array.isArray(response.media) ? (response.media as Json[]) : [];
   return media.flatMap((item): CameraMediaItem[] => {
@@ -177,6 +194,7 @@ export function parseMediaList(response: Json): CameraMediaItem[] {
         name: asString(item.name) ?? url.split('/').pop() ?? url,
         kind,
         url,
+        previewUrl: kind === 'video' ? absoluteUrl(asString(item.lowResVideoPath), url) : undefined,
         thumbnailUrl: asString(item.thumbnailUrl) ?? asString(item.thumbnail) ?? (kind === 'photo' ? url : undefined),
         canQueryThumbnail: typeof item.thumbInfo === 'object' && item.thumbInfo !== null,
         date: parseDate(item.date),

@@ -6,7 +6,8 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { CameraMediaItem } from '../camera/virbProtocol';
 
 interface MediaSaverPlugin {
-  save(options: { url: string; fileName: string; mimeType: string }): Promise<{ uri: string }>;
+  /** `length` (a clip's real size) lets the native side save from its clip cache. */
+  save(options: { url: string; fileName: string; mimeType: string; length?: number }): Promise<{ uri: string }>;
   share(options: { uri: string; mimeType: string }): Promise<void>;
   addListener(
     event: 'progress',
@@ -33,7 +34,8 @@ export async function saveToPhone(item: CameraMediaItem, onProgress: (fraction: 
     if (url === item.url) onProgress(total > 0 ? bytes / total : 0);
   });
   try {
-    const { uri } = await MediaSaver.save({ url: item.url, fileName: item.name, mimeType });
+    const length = item.kind === 'video' ? item.sizeBytes : undefined;
+    const { uri } = await MediaSaver.save({ url: item.url, fileName: item.name, mimeType, length });
     return { uri, mimeType };
   } finally {
     await listener.remove();

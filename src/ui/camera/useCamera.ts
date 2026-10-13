@@ -14,6 +14,7 @@ import { loadMediaList, saveMediaList } from '../../camera/mediaListCache';
 import { createSimulatedCamera, DEMO_CAMERAS } from '../../camera/simulatedCamera';
 import { httpTransport, VirbClient } from '../../camera/virbClient';
 import type { CameraInfo, CameraMediaItem, CameraStatus } from '../../camera/virbProtocol';
+import { forgetClips } from '../../platform/clipCache';
 import { CameraWifi, isNativeApp, joinCameraWifi, type CameraNetworkDetails } from '../../platform/nativeApp';
 import { abortable, isCancelled } from '../../util/async';
 import { useAsyncAction } from '../shared';
@@ -295,7 +296,12 @@ export function useCamera() {
     refresh: () => thenRefresh('refresh', async () => undefined),
     saveVideo: () => thenRefresh('save', (client) => client.saveVideo()),
     snapPicture: () => thenRefresh('snap', (client) => client.snapPicture()),
-    deleteMedia: (items: CameraMediaItem[]) => thenRefresh('delete', (client) => client.deleteMedia(items)),
+    // The phone's copy of a clip keeps the camera's file open, so drop it first.
+    deleteMedia: (items: CameraMediaItem[]) =>
+      thenRefresh('delete', async (client) => {
+        await forgetClips(items);
+        await client.deleteMedia(items);
+      }),
     disconnect,
   };
 }

@@ -24,42 +24,29 @@ The app is a thin Java/Swift shell around one large C++ library (`libgecko.so`, 
 - Discovery on other networks: mDNS service `_garmin-virb._tcp` [native-str].
 - Request: `{"command": "<name>", …arguments}`; reply: a JSON object with `"result": 1` on success [public].
 
-### Commands
+### Confirmed on a Dash Cam Mini 2 (firmware 3.80)
 
-Each has a `camera::<Name>Command(...)` builder in libgecko.so [native-sym]. The wire name was confirmed as a string literal where marked ✓.
+`commandList` on the camera returns: `stopRecording`, `stopStillRecording`, `startRecording`, `snapPicture`, `saveVideo`, `status`, `deleteFile`, `deleteFileGroup`, `mediaList`, `mediaDirList`, `deviceInfo`, `thumbQuery` (v6), `networks`, `updateFeature`, `features`, `commandList` [observed].
 
-| Command | ✓ | Arguments (from the builder's signature) | Used by this app |
-| --- | --- | --- | --- |
-| `deviceInfo` | ✓ | — | yes |
-| `status` | ✓ | — | — |
-| `commandList` | ✓ | — | — |
-| `features` | ✓ | — | yes |
-| `updateFeature` | ✓ | feature, value (string or bool) | yes |
-| `mediaDirList` | ✓ | — | — |
-| `mediaList` | ✓ | optional path | yes |
-| `thumbQuery` | ✓ | one string (path?) [unconfirmed] | — |
-| `deleteFile` | ✓ | list of files; key `files` [unconfirmed] | yes |
-| `snapPicture` | ✓ | optional delay | yes |
-| `saveVideo` | ✓ | optional duration | yes |
-| `startRecording` / `stopRecording` / `stopStillRecording` | ✓ | — | — |
-| `livePreview` | ✓ | port, start/stop; `streamType: "rtp"` → RTSP URL | — (browsers can't play RTSP) |
-| `locate` | ✓ | — | — |
-| `sensors` | ✓ | — | — |
-| `standby` | ✓ | — | — |
-| `wifiOff` | ✓ | — | — |
-| `getApSSID` | ✓ | — | — |
-| `getScannedNetworks` / `getConfiguredNetworks` / `getCurrentNetworkInfo` | ✓ | — | — |
-| `configureNetwork` | ✓ | four strings (ssid, password, security, …) [unconfirmed] | — |
-| `connectNetwork` / `removeNetwork` | ✓ | one string (the SSID?) [unconfirmed] | — |
-| `deleteErrorLog` | ✓ | — | — |
-| `vaultUploadFullResMedia` | ✓ | media id | — |
-| also: `favoriteFile`, `getErrorLogUrl`, `sessionLapMediaList`, `softwareUpdate*`, `exportService*`, incident-messaging contacts | | | — |
+| Request | Reply / notes |
+| --- | --- |
+| `{"command":"deviceInfo"}` | `{"deviceInfo":[{"model":"Dash Cam Mini 2","firmware":380,"type":"primary","partNumber":"006-B3831-00","deviceId":…,"macAddress":…}],"result":1}`. Firmware is an integer in hundredths. |
+| `{"command":"status"}` | `batteryLevel`, `totalSpace`, `availableSpace`, `wifiMode` (`"AP"`), `state` (`"idle"`), `time` (ISO 8601). Used as a keep-alive. |
+| `{"command":"mediaList"}` | `media[]` items: `type` (`video`/`photo`), `subtype` (`unsaved` loop recording, `saved`, `incident`, `parking`), `url` (full `http://192.168.0.1:80/DCIM/…`), `lowResVideoPath` (`.GLV`), `thumbInfo` (`{"type":"JPEG"}`), `name`, `fileSize`, `date` (Unix seconds), `duration` (seconds), `groupId`, `index`, `lensMode`. |
+| `{"command":"thumbQuery","file":"<full URL>"}` | `{"thumbnail":"<base64 JPEG>"}`. A path, a bare name, or other keys give `{"result":0}`. |
+| `{"command":"deleteFile","files":["/DCIM/…/GRMN0009.JPG"]}` | `{"result":1}`. Paths only: a full URL gives `{"result":0}`. (Tested by taking a photo and deleting it.) |
+| `{"command":"snapPicture"}` | `{"result":1}`; a new photo appears in `mediaList` within a few seconds. |
+| `{"command":"features"}` | `features[]` with `type` 0 = capability flag (no value), 1 = choice (`options[]`), 2 = on/off (`"1"`/`"0"`), plus `enabled` and `value`. Includes `powerSave` (`"1m"`/`"Never"`), `units`, `language`, `tones`, `recordingLED`, `microphoneAdvanced`. |
 
-### Reply fields
+The camera runs nginx; unknown commands get an HTML error page rather than JSON.
 
-Keys present as string literals [native-str]: `media`, `url`, `name`, `type`, `date`, `duration`, `size`, `path`, `favorite`, `thumbnailUrl`, `thumbnail`, `lowResVideoPath`, `features`, `feature`, `value`, `options`, `enabled`, `deviceInfo`, `model`, `firmware`, `serialNumber`, `deviceId`, `partNumber`, `result`.
+**Wi-Fi power save:** with `powerSave: "1m"` the camera drops its hotspot about a minute after the last request (Android logs a "nonlocal disconnection"). The app polls `status` every 20 s while connected.
 
-Notably **absent** compared with VIRB action cams: `thumbUrl`, `fileSize`, `fileType`. The parser in `src/camera/virbProtocol.ts` is lenient about these.
+**VPNs:** with a VPN active (a VPN was active), `bindProcessToNetwork` still succeeds but app traffic to `192.168.0.1` can leave over mobile data and time out.
+
+### Commands found in the app
+
+Each has a `camera::<Name>Command(...)` builder in libgecko.so [native-sym]. Others in the library, not all supported by the Mini 2: `livePreview`, `locate`, `sensors`, `standby`, `wifiOff`, `getApSSID`, `getScannedNetworks`, `getConfiguredNetworks`, `getCurrentNetworkInfo`, `configureNetwork`, `connectNetwork`, `removeNetwork`, `deleteErrorLog`, `vaultUploadFullResMedia`, `favoriteFile`, `getErrorLogUrl`, `sessionLapMediaList`, `softwareUpdate*`, `exportService*`.
 
 ### Joining the hotspot
 

@@ -25,9 +25,21 @@ describe('parsing camera replies', () => {
     expect(items[1]).toMatchObject({ kind: 'photo', thumbnailUrl: items[1]!.url, favorite: false });
   });
 
-  it('reads features and their options', () => {
-    expect(parseFeatures({ features: [{ feature: 'audioRecording', value: 'on', options: ['on', 'off'], enabled: 0 }, {}] })).toEqual([
-      { id: 'audioRecording', value: 'on', options: ['on', 'off'], enabled: false },
+  it('reads features as choices, toggles or read-only values, skipping capability flags', () => {
+    // Synthetic feature replies in the Mini 2 format.
+    const features = parseFeatures({
+      features: [
+        { type: 0, feature: 'previewWhileRecording' },
+        { type: 1, feature: 'units', enabled: 1, value: 'Metric', options: ['Statute', 'Metric'] },
+        { type: 2, feature: 'tones', enabled: 1, value: '1' },
+        { type: 2, feature: 'recordingLED', enabled: 0, value: '1' },
+        {},
+      ],
+    });
+    expect(features.map((feature) => [feature.id, feature.kind])).toEqual([
+      ['units', 'choice'],
+      ['tones', 'toggle'],
+      ['recordingLED', 'readonly'],
     ]);
   });
 
@@ -66,12 +78,12 @@ describe('synthetic replies in the Mini 2 format', () => {
     expect(saved!.favorite).toBe(true);
   });
 
-  it('asks for thumbnails by file path', async () => {
-    const fetchImage = vi.fn(async () => 'data:image/jpeg;base64,AAAA');
-    const client = new VirbClient(async () => ({ result: 1 }), fetchImage);
+  it('asks for thumbnails by full URL and turns the base64 reply into an image URL', async () => {
+    const transport = vi.fn(async () => ({ thumbnail: '/9j/4AAQ' }));
+    const client = new VirbClient(transport);
     const [clip] = parseMediaList({ media: [loopClip] });
-    expect(await client.thumbnail(clip!)).toBe('data:image/jpeg;base64,AAAA');
-    expect(fetchImage).toHaveBeenCalledWith({ command: 'thumbQuery', file: '/DCIM/100UNSVD/GRMN0001.MP4' });
+    expect(await client.thumbnail(clip!)).toBe('data:image/jpeg;base64,/9j/4AAQ');
+    expect(transport).toHaveBeenCalledWith({ command: 'thumbQuery', file: 'http://192.168.0.1:80/DCIM/100UNSVD/GRMN0001.MP4' });
   });
 });
 
@@ -109,12 +121,12 @@ describe('VirbClient against the simulated camera', () => {
     await expect(client.updateFeature('videoResolution', '8k')).rejects.toBeInstanceOf(VirbCommandError);
   });
 
-  it('deletes by the camera URL', async () => {
+  it('deletes by file path, as the real camera requires', async () => {
     const camera = createSimulatedCamera();
     const client = new VirbClient(camera.transport);
     const [first] = await client.mediaList();
     await client.deleteMedia([first!]);
-    expect(camera.received.at(-1)).toEqual({ command: 'deleteFile', files: [first!.id] });
+    expect(camera.received.at(-1)).toEqual({ command: 'deleteFile', files: [new URL(first!.url).pathname] });
     expect((await client.mediaList()).some((item) => item.id === first!.id)).toBe(false);
   });
 

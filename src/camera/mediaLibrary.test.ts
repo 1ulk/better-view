@@ -33,6 +33,9 @@ describe('groupByDay', () => {
 describe('filterMedia', () => {
   it('splits videos into events and loop recordings', () => {
     expect(filterMedia(items, 'events').map((entry) => entry.name)).toEqual(['a.MP4']);
+    const parked = { ...items[2]!, favorite: true, subtype: 'parking' };
+    expect(filterMedia([parked], 'parking')).toEqual([parked]);
+    expect(filterMedia([parked], 'events')).toEqual([]);
     expect(filterMedia(items, 'loop').map((entry) => entry.name)).toEqual(['c.MP4', 'd.MP4', 'e.MP4']);
     expect(filterMedia(items, 'photo').map((entry) => entry.name)).toEqual(['b.JPG']);
     expect(filterMedia(items, 'all')).toHaveLength(5);

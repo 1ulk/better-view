@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connectCameraBluetooth, type CameraBluetooth } from '../../bluetooth/cameraBluetooth';
 import { runConnectFlow, type ConnectStep } from '../../camera/connectFlow';
 import { createSimulatedCamera } from '../../camera/simulatedCamera';
-import { httpTransport, nativeImageFetcher, VirbClient } from '../../camera/virbClient';
+import { httpTransport, VirbClient } from '../../camera/virbClient';
 import type { CameraInfo, CameraMediaItem } from '../../camera/virbProtocol';
 import { CameraWifi, isNativeApp, type CameraNetworkDetails } from '../../platform/nativeApp';
 import { useAsyncAction } from '../shared';
@@ -26,8 +26,13 @@ export const DEFAULT_CAMERA_ADDRESS = '192.168.0.1';
 /** Where Garmin cameras put themselves on their own hotspot (both appear in the app). */
 const HOTSPOT_ADDRESSES = ['192.168.0.1', '192.168.1.1'];
 
-const clientFor = (host: string) =>
-  new VirbClient(httpTransport(host), isNativeApp() ? nativeImageFetcher(host) : undefined);
+const clientFor = (host: string) => new VirbClient(httpTransport(host));
+
+/**
+ * Cameras switch their hotspot off after a minute without traffic (the
+ * `powerSave: 1m` feature), so ask for status this often while connected.
+ */
+const KEEP_ALIVE_MS = 20_000;
 
 export function useCamera() {
   const [connection, setConnection] = useState<CameraConnection | null>(null);
@@ -106,15 +111,23 @@ export function useCamera() {
     if (isNativeApp()) await CameraWifi.disconnect().catch(() => undefined);
   }, []);
 
-  // In the app, notice when the camera's hotspot goes away (e.g. it timed out).
+  // Keep the camera's hotspot awake while we're looking at it.
+  useEffect(() => {
+    if (!connection || connection.isDemo) return;
+    const timer = setInterval(() => void connection.client.status().catch(() => undefined), KEEP_ALIVE_MS);
+    return () => clearInterval(timer);
+  }, [connection]);
+
+  // In the app, notice when the camera's hotspot goes away anyway.
   useEffect(() => {
     if (!isNativeApp()) return;
     const listener = CameraWifi.addListener('lost', () => {
       setConnection(null);
       setStep(null);
+      action.setError(new Error("The camera's Wi-Fi switched off. Tap Connect to wake it up again."));
     });
     return () => void listener.then((handle) => handle.remove());
-  }, []);
+  }, [action.setError]);
 
   return {
     connection,

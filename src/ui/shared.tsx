@@ -22,7 +22,7 @@ export function useAsyncAction<Key extends string = string>() {
     }
   }, []);
 
-  return { pending, busy: pending !== null, error, run, clearError: useCallback(() => setError(null), []) };
+  return { pending, busy: pending !== null, error, run, setError, clearError: useCallback(() => setError(null), []) };
 }
 
 interface CardProps {

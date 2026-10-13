@@ -2,17 +2,19 @@
 import type { CameraMediaItem, MediaKind } from './virbProtocol';
 
 /**
- * Dash cams keep two kinds of video: events (saved clips, incidents) that stay
- * until deleted, and loop recordings that get overwritten when the card fills.
+ * Dash cams keep events (saved clips, incidents) and parking-mode clips until
+ * deleted; loop recordings get overwritten when the card fills.
  */
-export type MediaFilter = 'all' | 'events' | 'loop' | 'photo';
+export type MediaFilter = 'all' | 'events' | 'parking' | 'loop' | 'photo';
 
 export function filterMedia(items: CameraMediaItem[], filter: MediaFilter): CameraMediaItem[] {
   switch (filter) {
     case 'all':
       return items;
     case 'events':
-      return items.filter((item) => item.kind === 'video' && item.favorite);
+      return items.filter((item) => item.kind === 'video' && item.favorite && item.subtype !== 'parking');
+    case 'parking':
+      return items.filter((item) => item.kind === 'video' && item.subtype === 'parking');
     case 'loop':
       return items.filter((item) => item.kind === 'video' && !item.favorite);
     case 'photo':

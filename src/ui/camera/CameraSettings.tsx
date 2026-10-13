@@ -27,22 +27,7 @@ export function CameraSettings({ client }: { client: VirbClient }) {
                 <label htmlFor={`feature-${feature.id}`}>{humanizeFeatureName(feature.id)}</label>
               </dt>
               <dd>
-                {feature.options.length > 0 ? (
-                  <select
-                    id={`feature-${feature.id}`}
-                    value={feature.value}
-                    disabled={!feature.enabled || pending !== null}
-                    onChange={(event) => update(feature, event.target.value)}
-                  >
-                    {feature.options.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <span id={`feature-${feature.id}`}>{feature.value}</span>
-                )}
+                <FeatureControl feature={feature} disabled={pending !== null} onChange={(value) => update(feature, value)} />
               </dd>
             </div>
           ))}
@@ -51,4 +36,43 @@ export function CameraSettings({ client }: { client: VirbClient }) {
       <ErrorCallout error={error} />
     </Card>
   );
+}
+
+interface FeatureControlProps {
+  feature: CameraFeature;
+  disabled: boolean;
+  onChange(value: string): void;
+}
+
+function FeatureControl({ feature, disabled, onChange }: FeatureControlProps) {
+  const id = `feature-${feature.id}`;
+  switch (feature.kind) {
+    case 'choice':
+      return (
+        <select id={id} value={feature.value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+          {feature.options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      );
+    case 'toggle':
+      return (
+        <input
+          id={id}
+          type="checkbox"
+          className="switch"
+          checked={feature.value === '1'}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked ? '1' : '0')}
+        />
+      );
+    case 'readonly':
+      return (
+        <span id={id} className="muted">
+          {feature.value === '1' ? 'On' : feature.value === '0' ? 'Off' : feature.value}
+        </span>
+      );
+  }
 }

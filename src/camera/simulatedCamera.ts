@@ -119,7 +119,7 @@ export function createSimulatedCamera(options: { now?: () => number } = {}): Sim
           media: media.map((item) => ({ ...item, url: urlFor(item), thumbnailUrl: thumbnail(item), fileSize: item.size })),
         });
       case 'features':
-        return ok({ features: features.map((feature) => ({ ...feature, enabled: 1 })) });
+        return ok({ features: features.map((feature) => ({ ...feature, type: 1, enabled: 1 })) });
       case 'updateFeature': {
         const feature = features.find((candidate) => candidate.feature === command.feature);
         if (!feature || !feature.options.includes(String(command.value))) return { result: 0 };
@@ -127,9 +127,11 @@ export function createSimulatedCamera(options: { now?: () => number } = {}): Sim
         return ok();
       }
       case 'deleteFile': {
+        // Like the real camera: paths only; a full URL matches nothing and is refused.
         const doomed = new Set(command.files as string[]);
-        for (let i = media.length - 1; i >= 0; i--) if (doomed.has(urlFor(media[i]!))) media.splice(i, 1);
-        return ok();
+        const before = media.length;
+        for (let i = media.length - 1; i >= 0; i--) if (doomed.has(new URL(urlFor(media[i]!)).pathname)) media.splice(i, 1);
+        return media.length < before ? ok() : { result: 0 };
       }
       case 'snapPicture':
         capture('photo');

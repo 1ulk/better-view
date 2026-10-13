@@ -24,14 +24,14 @@ export const commands = {
   updateFeature: (feature: string, value: string): VirbCommand => ({ command: 'updateFeature', feature, value }),
   mediaDirList: (): VirbCommand => ({ command: 'mediaDirList' }),
   mediaList: (path?: string): VirbCommand => (path ? { command: 'mediaList', path } : { command: 'mediaList' }),
-  /** Unconfirmed: the app's builder takes a list, and libgecko.so has a `files` key. */
-  deleteFiles: (urls: string[]): VirbCommand => ({ command: 'deleteFile', files: urls }),
+  /** Paths, not URLs: `files: ["/DCIM/101PHOTO/GRMN0009.JPG"]` (tested on a Mini 2; a URL is refused). */
+  deleteFiles: (paths: string[]): VirbCommand => ({ command: 'deleteFile', files: paths }),
   snapPicture: (): VirbCommand => ({ command: 'snapPicture' }),
   /** Keep the current recording, like pressing the camera's save button. */
   saveVideo: (): VirbCommand => ({ command: 'saveVideo' }),
   locate: (): VirbCommand => ({ command: 'locate' }),
-  /** Replies with the JPEG thumbnail itself. `file` is the path part of the item's URL. */
-  thumbQuery: (file: string): VirbCommand => ({ command: 'thumbQuery', file }),
+  /** The item's full URL; replies `{ thumbnail: <base64 JPEG> }` (tested on a Mini 2; a path is refused). */
+  thumbQuery: (url: string): VirbCommand => ({ command: 'thumbQuery', file: url }),
   getApSsid: (): VirbCommand => ({ command: 'getApSSID' }),
   getScannedNetworks: (): VirbCommand => ({ command: 'getScannedNetworks' }),
   getConfiguredNetworks: (): VirbCommand => ({ command: 'getConfiguredNetworks' }),
@@ -72,16 +72,23 @@ export interface CameraMediaItem {
   date?: Date;
   durationSeconds?: number;
   sizeBytes?: number;
-  /** Kept footage (saved clips, incidents), as opposed to loop recording that gets overwritten. */
+  /** Kept footage (saved, incident or parking clips), as opposed to loop recording that gets overwritten. */
   favorite: boolean;
+  /** The camera's own category: "unsaved" (loop), "saved", "incident", "parking". */
+  subtype?: string;
 }
 
 export interface CameraFeature {
   id: string;
+  /** "choice" picks from `options`, "toggle" is "1"/"0", "readonly" just shows `value`. */
+  kind: 'choice' | 'toggle' | 'readonly';
   value: string;
   options: string[];
   enabled: boolean;
 }
+
+/** The camera's feature `type`: 0 = capability flag (no value), 1 = choice, 2 = on/off. */
+const FeatureType = { Flag: 0, Choice: 1, Toggle: 2 } as const;
 
 type Json = Record<string, unknown>;
 
@@ -158,6 +165,7 @@ export function parseMediaList(response: Json): CameraMediaItem[] {
         durationSeconds: asNumber(item.duration),
         sizeBytes: asNumber(item.fileSize) ?? asNumber(item.size),
         favorite: asBoolean(item.favorite) || isKeptSubtype(item.subtype),
+        subtype: asString(item.subtype),
       },
     ];
   });
@@ -172,9 +180,12 @@ export function parseFeatures(response: Json): CameraFeature[] {
   const features = Array.isArray(response.features) ? (response.features as Json[]) : [];
   return features.flatMap((feature): CameraFeature[] => {
     const id = asString(feature.feature);
-    if (!id) return [];
+    // Flags only say the camera *can* do something; there's nothing to show or change.
+    if (!id || feature.type === FeatureType.Flag) return [];
     const options = Array.isArray(feature.options) ? feature.options.map(String) : [];
-    return [{ id, value: asString(feature.value) ?? '', options, enabled: feature.enabled === undefined || asBoolean(feature.enabled) }];
+    const enabled = feature.enabled === undefined || asBoolean(feature.enabled);
+    const kind = !enabled ? 'readonly' : feature.type === FeatureType.Toggle ? 'toggle' : options.length ? 'choice' : 'readonly';
+    return [{ id, kind, value: asString(feature.value) ?? '', options, enabled }];
   });
 }
 

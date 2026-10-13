@@ -9,6 +9,7 @@ import type { CameraState } from './useCamera';
 const FILTERS: Array<[MediaFilter, string]> = [
   ['all', 'All'],
   ['events', 'Events'],
+  ['parking', 'Parking'],
   ['loop', 'Loop recordings'],
   ['photo', 'Photos'],
 ];

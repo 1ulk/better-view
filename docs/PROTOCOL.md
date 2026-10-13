@@ -42,6 +42,10 @@ The camera runs nginx; unknown commands get an HTML error page rather than JSON.
 
 **Wi-Fi power save:** with `powerSave: "1m"` the camera drops its hotspot about a minute after the last request (Android logs a "nonlocal disconnection"). The app polls `status` every 20 s while connected.
 
+**Bluetooth after joining:** not needed. With Bluetooth disconnected the hotspot stayed up and throughput was unchanged (~69 Mbit/s either way, against 14.8 Mbit/s per clip), so the app releases Bluetooth once it has joined [observed].
+
+**Rejected joins:** right after an earlier session, the camera can refuse association (`assoc_reject_status 56`, four times in a row) until the old connection times out; a retry ~20 s later succeeded [observed]. The app retries once.
+
 **VPNs:** with a VPN active (a VPN was active), `bindProcessToNetwork` still succeeds but app traffic to `192.168.0.1` can leave over mobile data and time out.
 
 ### Commands found in the app

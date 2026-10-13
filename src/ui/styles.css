@@ -209,8 +209,8 @@ button.danger:hover:not(:disabled) {
   align-items: center;
   gap: 12px;
   padding: 12px 24px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  backdrop-filter: blur(12px);
+  /* Solid, not blurred: blur effects make Android's WebView recomposite every frame. */
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 
@@ -605,8 +605,8 @@ button.danger:hover:not(:disabled) {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(4, 6, 9, 0.82);
-  backdrop-filter: blur(6px);
+  /* Opaque, no blur: a blurred backdrop behind a playing video makes playback stutter on Android. */
+  background: #05070a;
 }
 
 .viewer {

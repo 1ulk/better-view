@@ -17,6 +17,8 @@ export interface CameraNetworkDetails {
   interface?: string;
   /** Whether this app's traffic is now routed over the camera's network. */
   bound?: boolean;
+  /** A VPN is running; it can capture the app's traffic to the camera. */
+  vpnActive?: boolean;
 }
 
 /** The native side lives in android/app/src/main/java/app/dashcam/viewer/CameraWifiPlugin.java. */
@@ -45,10 +47,22 @@ function approvedNetworks(): string[] {
   }
 }
 
-/** Join the camera's hotspot, rescanning quickly if this network was approved before. */
+const JOIN_RETRY_DELAY_MS = 3000;
+
+/**
+ * Join the camera's hotspot, rescanning quickly if this network was approved
+ * before. Tries twice: a camera that still remembers an earlier connection
+ * from this phone turns it away until that one times out.
+ */
 export async function joinCameraWifi(network: { ssid: string; password: string }): Promise<CameraNetworkDetails> {
   const approved = approvedNetworks();
-  const details = await CameraWifi.connect({ ...network, rescan: approved.includes(network.ssid) });
+  let details: CameraNetworkDetails;
+  try {
+    details = await CameraWifi.connect({ ...network, rescan: approved.includes(network.ssid) });
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, JOIN_RETRY_DELAY_MS));
+    details = await CameraWifi.connect({ ...network, rescan: approved.includes(network.ssid) });
+  }
   if (!approved.includes(network.ssid)) {
     try {
       localStorage.setItem(APPROVED_NETWORKS_KEY, JSON.stringify([...approved, network.ssid]));

@@ -107,6 +107,7 @@ public class CameraWifiPlugin extends Plugin {
                 boolean bound = connectivity.bindProcessToNetwork(network);
                 JSObject details = describe(connectivity.getLinkProperties(network));
                 details.put("bound", bound);
+                details.put("vpnActive", isVpnActive(connectivity));
                 Log.i(TAG, "Joined " + ssid + ": " + details);
                 answer(details, null);
             }
@@ -196,6 +197,15 @@ public class CameraWifiPlugin extends Plugin {
         }
         details.put("interface", properties.getInterfaceName());
         return details;
+    }
+
+    /** A VPN (e.g. Tailscale) can capture this app's traffic to the camera and send it over mobile data. */
+    private static boolean isVpnActive(ConnectivityManager connectivity) {
+        for (Network network : connectivity.getAllNetworks()) {
+            NetworkCapabilities capabilities = connectivity.getNetworkCapabilities(network);
+            if (capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return true;
+        }
+        return false;
     }
 
     private ConnectivityManager connectivity() {

@@ -4,7 +4,6 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 
@@ -28,8 +27,7 @@ import java.util.concurrent.Executors;
  * Downloads run here rather than through Android's DownloadManager because
  * only this app's process is bound to the camera's Wi-Fi (CameraWifiPlugin);
  * the system downloader wouldn't reach it. Files land in Movies/Dash Cam or
- * Pictures/Dash Cam via MediaStore, which needs no storage permission on
- * Android 10+.
+ * Pictures/Dash Cam via MediaStore, which needs no storage permission.
  */
 @CapacitorPlugin(name = "MediaSaver")
 public class MediaSaverPlugin extends Plugin {
@@ -49,10 +47,6 @@ public class MediaSaverPlugin extends Plugin {
         String mimeType = call.getString("mimeType");
         if (url == null || fileName == null || mimeType == null) {
             call.reject("url, fileName and mimeType are required");
-            return;
-        }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            call.reject("Saving needs Android 10 or newer");
             return;
         }
         downloads.execute(() -> {

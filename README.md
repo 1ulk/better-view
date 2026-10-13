@@ -5,7 +5,9 @@ An Android app for Garmin dash cams, built by reverse engineering the Garmin Dri
 1. finds the camera over Bluetooth (pairing if needed),
 2. reads its Wi-Fi hotspot name and password and switches the hotspot on,
 3. joins the hotspot for this app only (the rest of the phone stays on mobile data),
-4. shows your footage: grouped by day, playable, deletable, plus save-clip, take-photo and camera settings.
+4. shows your footage: grouped by day and by category (events, parking, loop recordings, photos), played back drive by drive, saved to the phone's gallery or shared.
+
+Also: how full the card is (with a warning when it's nearly full), select-and-delete and "delete all loop recordings", switching to a linked camera (e.g. a 67W paired with a Mini 2), taking a photo or keeping the current clip over Bluetooth without joining Wi-Fi, a warning when a VPN would get in the way, and the camera's settings in plain English.
 
 The Bluetooth and Wi-Fi details were worked out on a Dash Cam Mini 2. Other Garmin dash cams appear to use the same Bluetooth services and Wi-Fi API.
 
@@ -19,7 +21,22 @@ npm run android            # web build → Capacitor sync → Gradle → app-deb
 npm run android:install    # adb install onto a phone with USB debugging on
 ```
 
-The APK ends up at `android/app/build/outputs/apk/debug/app-debug.apk`.
+The APK ends up at `android/app/build/outputs/apk/debug/app-debug.apk`. Android 10 or newer is needed.
+
+### Release build
+
+```sh
+npm run android:release    # → android/app/build/outputs/apk/release/app-release.apk
+```
+
+It's signed with the key in `android/keystore/`, using the passwords in `android/keystore.properties`. Neither is in git. **Back both up**: Android only installs an update over an app signed with the same key. To start fresh on another machine, make your own:
+
+```sh
+keytool -genkeypair -keystore android/keystore/dashcam-release.jks -alias dashcam -keyalg RSA -keysize 4096 -validity 10000
+# then write android/keystore.properties with storeFile=keystore/dashcam-release.jks, storePassword, keyAlias=dashcam, keyPassword
+```
+
+Without `keystore.properties`, release builds come out unsigned. A debug and a release build can't be installed over each other (different keys), so uninstall one first.
 
 ## Develop
 
@@ -35,11 +52,13 @@ A browser can't join Wi-Fi networks or talk to the camera directly (CORS), so in
 
 ```text
 src/
-  bluetooth/   Dash cam GATT map (dashcamGatt), hotspot details (cameraWifi), connecting (cameraBluetooth)
+  bluetooth/   Dash cam GATT map (dashcamGatt), hotspot details (cameraWifi), connecting (cameraBluetooth),
+               photo / save-clip triggers (cameraTriggers)
   camera/      Connect flow, VIRB client and protocol, simulated camera, media helpers
-  platform/    What only the Android app can do (joining the camera's Wi-Fi)
+  platform/    What only the Android app can do (joining the camera's Wi-Fi, saving to the gallery)
   ui/          React components
-android/       Capacitor's Android project; app/src/main/java/.../CameraWifiPlugin.java joins the hotspot
+android/       Capacitor's Android project; app/src/main/java/app/dashcam/viewer/ has the native plugins:
+               CameraWifiPlugin (joins the hotspot) and MediaSaverPlugin (saves footage to the gallery)
 docs/PROTOCOL.md   Everything learned from the APK, with evidence
 ```
 

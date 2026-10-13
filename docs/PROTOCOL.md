@@ -34,7 +34,7 @@ The app is a thin Java/Swift shell around one large C++ library (`libgecko.so`, 
 | `{"command":"status"}` | `batteryLevel`, `totalSpace`, `availableSpace`, `wifiMode` (`"AP"`), `state` (`"idle"`), `time` (ISO 8601). Used as a keep-alive. |
 | `{"command":"mediaList"}` | `media[]` items: `type` (`video`/`photo`), `subtype` (`unsaved` loop recording, `saved`, `incident`, `parking`), `url` (full `http://192.168.0.1:80/DCIM/…`), `lowResVideoPath` (`.GLV`), `thumbInfo` (`{"type":"JPEG"}`), `name`, `fileSize`, `date` (Unix seconds), `duration` (seconds), `groupId`, `index`, `lensMode`. |
 | `{"command":"thumbQuery","file":"<full URL>"}` | `{"thumbnail":"<base64 JPEG>"}`. A path, a bare name, or other keys give `{"result":0}`. |
-| `{"command":"deleteFile","files":["/DCIM/…/GRMN0009.JPG"]}` | `{"result":1}`. Paths only: a full URL gives `{"result":0}`. (Tested by taking a photo and deleting it.) |
+| `{"command":"deleteFile","files":["/DCIM/…/GRMN0009.JPG"]}` | `{"result":1}`. Paths only: a full URL gives `{"result":0}`. (Tested by taking a photo and deleting it.) How many paths one request takes isn't known, so the app sends 25 at a time. |
 | `{"command":"snapPicture"}` | `{"result":1}`; a new photo appears in `mediaList` within a few seconds. |
 | `{"command":"features"}` | `features[]` with `type` 0 = capability flag (no value), 1 = choice (`options[]`), 2 = on/off (`"1"`/`"0"`), plus `enabled` and `value`. Includes `powerSave` (`"1m"`/`"Never"`), `units`, `language`, `tones`, `recordingLED`, `microphoneAdvanced`. |
 
@@ -46,7 +46,11 @@ The camera runs nginx; unknown commands get an HTML error page rather than JSON.
 
 **Rejected joins:** right after an earlier session, the camera can refuse association (`assoc_reject_status 56`, four times in a row) until the old connection times out; a retry ~20 s later succeeded [observed]. The app retries once.
 
-**VPNs:** with a VPN active (a VPN was active), `bindProcessToNetwork` still succeeds but app traffic to `192.168.0.1` can leave over mobile data and time out.
+**VPNs:** with a VPN active (a VPN was active), `bindProcessToNetwork` still succeeds but app traffic to `192.168.0.1` can leave over mobile data and time out. The app warns about a running VPN before connecting.
+
+**Linked cameras:** each camera has its own hotspot. The app reads the linked cameras' details from network member info (`3152`) and can switch to one directly; if that camera's hotspot is off, it has to be woken over Bluetooth first.
+
+**Drives:** clips recorded in one go share a `groupId` and are numbered by `index` (per `subtype`). The viewer plays them in order.
 
 ### Commands found in the app
 
@@ -110,6 +114,15 @@ This is the step the official app does before it switches your phone onto the ca
 - **Network member info** (`3152`): the same layout for each linked camera, after a two-byte header. A Mini 2 linked with a 67W reports the 67W's network here [observed].
 
 Example from a Mini 2: network `DC Mini2-<5 digits>`, password 10 printable ASCII characters including punctuation.
+
+### Triggers: photo and save clip over Bluetooth
+
+From the converters for the two trigger characteristics [native code]:
+
+- **Snapshot trigger** (`3102`): a bool; write `01` to take a photo.
+- **Video recording trigger** (`3103`): one byte, `engage | (parameter & 0x0F) << 1`. The app writes it to keep the clip being recorded. What `parameter` selects isn't known; the app sends `01` (engage, parameter 0). **Unconfirmed on a camera.**
+
+The app's "Without Wi-Fi" card uses these, so a clip can be kept without joining the hotspot.
 
 **Still to do:** encodings of the remaining settings (most are a single byte; the values seen match the app's option lists), and the file system service.
 

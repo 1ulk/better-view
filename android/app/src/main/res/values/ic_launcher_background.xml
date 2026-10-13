@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- The app's accent colour (the accent colour in src/ui/styles.css). -->
+    <color name="ic_launcher_background">#009CDC</color>
+    <!-- The app's dark background (the background colour in src/ui/styles.css). -->
+    <color name="splash_background">#0B0E12</color>
 </resources>

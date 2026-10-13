@@ -1,5 +1,6 @@
 ext {
-    minSdkVersion = 24
+    // Android 10: the first version with WifiNetworkSpecifier, which joins the camera's Wi-Fi.
+    minSdkVersion = 29
     compileSdkVersion = 36
     targetSdkVersion = 36
     androidxActivityVersion = '1.11.0'

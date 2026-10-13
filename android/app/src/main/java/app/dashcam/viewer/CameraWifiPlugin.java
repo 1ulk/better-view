@@ -63,10 +63,6 @@ public class CameraWifiPlugin extends Plugin {
             call.reject("ssid and password are required");
             return;
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            call.reject("Joining the camera's Wi-Fi needs Android 10 or newer");
-            return;
-        }
         release();
 
         this.ssid = ssid;

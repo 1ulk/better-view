@@ -47,7 +47,7 @@ export function CameraConnect({ camera }: { camera: CameraState }) {
         <ErrorCallout error={camera.error && !/cancel/i.test(camera.error.message) ? camera.error : null} />
       </Card>
 
-      {native && rememberedName && <QuickActions camera={camera} />}
+      {native && rememberedName && <QuickActions camera={camera} name={rememberedName} />}
       <OtherWays camera={camera} />
     </div>
   );
@@ -66,12 +66,12 @@ function LastVisitSummary() {
 }
 
 /** Over Bluetooth only: quicker than joining the Wi-Fi when you just want the moment kept. */
-function QuickActions({ camera }: { camera: CameraState }) {
+function QuickActions({ camera, name }: { camera: CameraState; name: string }) {
   const busy = camera.pending !== null;
   return (
     <Card
       title="Without Wi-Fi"
-      description="Tell the camera to keep the clip it's recording, or take a photo, over Bluetooth."
+      description={`Tell ${name} to keep the clip it's recording, or to take a photo, over Bluetooth.`}
       actions={
         <>
           <button className="secondary" onClick={() => camera.quickAction('photo')} disabled={busy}>

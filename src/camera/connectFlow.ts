@@ -39,7 +39,7 @@ export interface ConnectFlowDeps {
 
 export interface ConnectFlowResult {
   network: CameraNetwork;
-  /** Other cameras in the same multi-camera set-up, e.g. a 67W paired with a Mini 2. */
+  /** The other cameras in the same multi-camera set-up (rear, interior…); empty for a single camera. */
   linkedCameras: CameraNetwork[];
   bluetooth: CameraBluetooth;
 }

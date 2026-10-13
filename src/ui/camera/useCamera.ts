@@ -3,14 +3,15 @@
  * address, or to the demo), its media list and storage, and the actions you
  * can take on it.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connectCameraBluetooth } from '../../bluetooth/cameraBluetooth';
 import { saveCurrentClip, takePhoto } from '../../bluetooth/cameraTriggers';
 import type { CameraNetwork } from '../../bluetooth/cameraWifi';
+import { cameraLabels, knownCameraModels, rememberCameraModel } from '../../camera/cameraNames';
 import { runConnectFlow, runJoinFlow, type ConnectStep, type JoinFlowDeps } from '../../camera/connectFlow';
 import { rememberVisit } from '../../camera/lastVisit';
 import { loadMediaList, saveMediaList } from '../../camera/mediaListCache';
-import { createSimulatedCamera } from '../../camera/simulatedCamera';
+import { createSimulatedCamera, DEMO_CAMERAS } from '../../camera/simulatedCamera';
 import { httpTransport, VirbClient } from '../../camera/virbClient';
 import type { CameraInfo, CameraMediaItem, CameraStatus } from '../../camera/virbProtocol';
 import { CameraWifi, isNativeApp, joinCameraWifi, type CameraNetworkDetails } from '../../platform/nativeApp';
@@ -50,6 +51,10 @@ export function useCamera() {
   const [status, setStatus] = useState<CameraStatus>();
   /** Every camera in the multi-camera set-up we last connected through, including that one. */
   const [cameraGroup, setCameraGroup] = useState<CameraNetwork[]>([]);
+  /** Wi-Fi name → model, for labelling the cameras in the set-up. */
+  const [models, setModels] = useState(knownCameraModels);
+  /** The demo's simulated cameras, kept while switching between them so changes stick. */
+  const demoClients = useRef(new Map<string, VirbClient>());
   const [step, setStep] = useState<ConnectStep | null>(null);
   /** A short "it worked" message, e.g. after a Bluetooth quick action. */
   const [notice, setNotice] = useState<string | null>(null);
@@ -79,9 +84,11 @@ export function useCamera() {
     const fresh = await client.mediaList();
     setMedia(fresh);
     setConnection((current) => current ?? opened);
+    if (network) setModels((previous) => ({ ...previous, [network.ssid]: info.model }));
     if (!isDemo) {
       saveMediaList(info, fresh);
       rememberVisit(info, fresh);
+      if (network) rememberCameraModel(network.ssid, info.model);
     }
     void client.status().then(setStatus, () => undefined);
   }, []);
@@ -104,9 +111,30 @@ export function useCamera() {
     [openCamera, run],
   );
 
+  const demoClient = useCallback((ssid: string) => {
+    let client = demoClients.current.get(ssid);
+    if (!client) {
+      const device = DEMO_CAMERAS.find((camera) => camera.network.ssid === ssid)?.device;
+      client = new VirbClient(createSimulatedCamera({ device }).transport);
+      demoClients.current.set(ssid, client);
+    }
+    return client;
+  }, []);
+
   const connectDemo = useCallback(
-    () => run('connect', () => openCamera(new VirbClient(createSimulatedCamera().transport), 'demo', true)),
-    [openCamera, run],
+    () =>
+      run('connect', async () => {
+        demoClients.current.clear();
+        const [front] = DEMO_CAMERAS;
+        setCameraGroup(DEMO_CAMERAS.map((camera) => camera.network));
+        // A real camera's model is learned on first connect; the demo's are known up front.
+        setModels((previous) => ({
+          ...previous,
+          ...Object.fromEntries(DEMO_CAMERAS.map(({ network, device }) => [network.ssid, device.model])),
+        }));
+        await openCamera(demoClient(front!.network.ssid), 'demo', true, front!.network);
+      }),
+    [demoClient, openCamera, run],
   );
 
   /**
@@ -130,13 +158,17 @@ export function useCamera() {
     [joinDeps, run],
   );
 
-  /** Hop to another camera of the same set-up (e.g. Mini 2 → 67W) using the Wi-Fi details we already read. */
+  const labels = useMemo(() => cameraLabels(cameraGroup, models), [cameraGroup, models]);
+
+  /** Hop to another camera of the same set-up (front → rear, say) using the Wi-Fi details we already read. */
   const switchCamera = useCallback(
     (network: CameraNetwork) =>
       run('switch', async () => {
+        const wasDemo = connection?.isDemo;
         setConnection(null);
         setMedia([]);
         setStatus(undefined);
+        if (wasDemo) return openCamera(demoClient(network.ssid), 'demo', true, network);
         const { deps, joined } = joinDeps();
         try {
           await runJoinFlow(network, deps);
@@ -144,11 +176,11 @@ export function useCamera() {
           setStep(null);
           if (joined().address) throw explainJoinFailure(error as Error, joined());
           throw new Error(
-            `Couldn't find ${network.ssid}'s Wi-Fi; it's probably switched off. Use "Use a different camera" to wake it over Bluetooth.`,
+            `Couldn't find the Wi-Fi of ${labels.get(network.ssid) ?? network.ssid}; it's probably switched off. Use "Use a different camera" to wake it over Bluetooth.`,
           );
         }
       }),
-    [joinDeps, run],
+    [connection?.isDemo, demoClient, joinDeps, labels, openCamera, run],
   );
 
   /** Take a photo or keep the current clip over Bluetooth, without joining the camera's Wi-Fi. */
@@ -212,8 +244,12 @@ export function useCamera() {
     connection,
     media: mediaWithThumbnails,
     status,
-    /** Cameras linked to this one that we can switch to. */
-    otherCameras: cameraGroup.filter((network) => connection?.network && network.ssid !== connection.network.ssid),
+    /** Every camera in the set-up (just one for most people), labelled, with the one we're on marked. */
+    cameras: cameraGroup.map((network) => ({
+      network,
+      label: labels.get(network.ssid) ?? network.ssid,
+      current: network.ssid === connection?.network?.ssid,
+    })),
     step,
     notice,
     setViewing,

@@ -36,20 +36,42 @@ export interface CameraNetwork {
 
 /** Parse one network entry starting at `offset`; undefined if there isn't a complete one. */
 export function parseNetworkInfo(bytes: Uint8Array, offset = 0): CameraNetwork | undefined {
+  return readNetworkEntry(bytes, offset)?.network;
+}
+
+/** One entry, and where the next one starts (just past its terminating zero). */
+function readNetworkEntry(bytes: Uint8Array, offset: number): { network: CameraNetwork; end: number } | undefined {
   const textStart = offset + MAC_LENGTH;
-  const end = bytes.indexOf(0, textStart);
-  const textEnd = end === -1 ? bytes.length : end;
+  const zero = bytes.indexOf(0, textStart);
+  const textEnd = zero === -1 ? bytes.length : zero;
   if (textEnd - textStart <= PASSWORD_LENGTH) return undefined;
 
   const text = new TextDecoder().decode(bytes.subarray(textStart, textEnd));
   const mac = Array.from(bytes.subarray(offset, textStart), (byte) => byte.toString(16).padStart(2, '0').toUpperCase());
-  return { mac: mac.join(':'), password: text.slice(0, PASSWORD_LENGTH), ssid: text.slice(PASSWORD_LENGTH) };
+  return {
+    network: { mac: mac.join(':'), password: text.slice(0, PASSWORD_LENGTH), ssid: text.slice(PASSWORD_LENGTH) },
+    end: textEnd + 1,
+  };
 }
 
-/** The other cameras linked with this one (e.g. a rear camera). */
+/**
+ * The other cameras in this camera's multi-camera set-up (front, rear,
+ * interior…). Layout, from the app's decoder: total length, number of
+ * cameras, then that many network entries back to back. Like the app, a
+ * count that doesn't match what's there means nothing is trusted.
+ */
 export function parseNetworkMemberInfo(bytes: Uint8Array): CameraNetwork[] {
-  const member = parseNetworkInfo(bytes, MEMBER_INFO_HEADER_LENGTH);
-  return member ? [member] : [];
+  if (bytes.length < MEMBER_INFO_HEADER_LENGTH || bytes.length < bytes[0]!) return [];
+  const count = bytes[1]!;
+  const members: CameraNetwork[] = [];
+  let offset = MEMBER_INFO_HEADER_LENGTH;
+  while (members.length < count) {
+    const entry = readNetworkEntry(bytes, offset);
+    if (!entry) break;
+    members.push(entry.network);
+    offset = entry.end;
+  }
+  return members.length === count ? members : [];
 }
 
 export interface CameraWifiState {

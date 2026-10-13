@@ -48,7 +48,7 @@ The camera runs nginx; unknown commands get an HTML error page rather than JSON.
 
 **VPNs:** with a VPN active (a VPN was active), `bindProcessToNetwork` still succeeds but app traffic to `192.168.0.1` can leave over mobile data and time out. The app warns about a running VPN before connecting.
 
-**Linked cameras:** each camera has its own hotspot. The app reads the linked cameras' details from network member info (`3152`) and can switch to one directly; if that camera's hotspot is off, it has to be woken over Bluetooth first.
+**Multi-camera set-ups:** each camera has its own hotspot. The app reads every linked camera's details from network member info (`3152`) and can switch between them directly; a camera whose hotspot is off has to be woken over Bluetooth first. Cameras are labelled by model once the app has connected to them, with the Wi-Fi name's number added when two share a model.
 
 **Drives:** clips recorded in one go share a `groupId` and are numbered by `index` (per `subtype`). The viewer plays them in order.
 
@@ -111,7 +111,15 @@ This is the step the official app does before it switches your phone onto the ca
   | 16… | network name, up to a zero byte |
 
   The app caches it as `NetworkInfo_t { MacAddress, SSID, Password }` [native code].
-- **Network member info** (`3152`): the same layout for each linked camera, after a two-byte header. A Mini 2 linked with a 67W reports the 67W's network here [observed].
+- **Network member info** (`3152`): the other cameras in a multi-camera set-up, as a `vector<NetworkInfo_t>`. From the app's decoder [native code]:
+
+  | Bytes | Field |
+  | --- | --- |
+  | 0 | total length; the read is rejected if fewer bytes arrive |
+  | 1 | number of cameras |
+  | 2… | that many network-info entries back to back, each ending at its zero byte |
+
+  If the number of entries decoded doesn't equal byte 1, the app discards the whole list. Trailing zero bytes are padding. A Mini 2 linked with one other camera reported `1E 01` and that camera's entry [observed]; layouts with more cameras follow from the decoder but haven't been seen.
 
 Example from a Mini 2: network `DC Mini2-<5 digits>`, password 10 printable ASCII characters including punctuation.
 

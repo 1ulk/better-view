@@ -2,6 +2,7 @@
  * An in-browser dash cam that answers VIRB commands, for the demo and tests.
  * Thumbnails are drawn as SVGs; the clips themselves have no footage.
  */
+import type { CameraNetwork } from '../bluetooth/cameraWifi';
 import type { VirbTransport } from './virbClient';
 import type { VirbCommand } from './virbProtocol';
 
@@ -88,7 +89,28 @@ export interface SimulatedCamera {
   readonly received: VirbCommand[];
 }
 
-export function createSimulatedCamera(options: { now?: () => number } = {}): SimulatedCamera {
+interface SimulatedDevice {
+  model: string;
+  deviceId: string;
+  partNumber: string;
+}
+
+/** The demo is a two-camera set-up, front and rear, each with its own hotspot, like a real multi-camera install. */
+export const DEMO_CAMERAS: Array<{ network: CameraNetwork; device: SimulatedDevice }> = [
+  {
+    network: { ssid: 'DC67W-10001', password: 'demo-front', mac: '02:00:00:00:00:01' },
+    device: { model: 'Dash Cam 67W', deviceId: '0000000001', partNumber: '006-B3196-00' },
+  },
+  {
+    network: { ssid: 'DC Mini2-10002', password: 'demo-rear!', mac: '02:00:00:00:00:02' },
+    device: { model: 'Dash Cam Mini 2', deviceId: '0000000002', partNumber: '006-B3831-00' },
+  },
+];
+
+export function createSimulatedCamera(
+  options: { now?: () => number; device?: SimulatedDevice } = {},
+): SimulatedCamera {
+  const device = options.device ?? DEMO_CAMERAS[0]!.device;
   const now = options.now ?? (() => Math.floor(Date.now() / 1000));
   const media = sampleMedia(now());
   const features: SimulatedFeature[] = [
@@ -122,7 +144,7 @@ export function createSimulatedCamera(options: { now?: () => number } = {}): Sim
       case 'deviceInfo':
         return ok({
           deviceInfo: [
-            { model: 'Dash Cam 67W', firmware: '4.10', serialNumber: '0000000001', deviceId: '0000000001', partNumber: '006-B3196-00' },
+            { ...device, firmware: '4.10', serialNumber: device.deviceId },
           ],
         });
       case 'status':

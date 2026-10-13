@@ -7,7 +7,7 @@ An Android app for Garmin dash cams, built by reverse engineering the Garmin Dri
 3. joins the hotspot for this app only (the rest of the phone stays on mobile data),
 4. shows your footage: grouped by day and by category (events, parking, loop recordings, photos), played back drive by drive, saved to the phone's gallery or shared.
 
-Also: how full the card is (with a warning when it's nearly full), select-and-delete and "delete all loop recordings", switching to a linked camera (e.g. a 67W paired with a Mini 2), taking a photo or keeping the current clip over Bluetooth without joining Wi-Fi, a warning when a VPN would get in the way, and the camera's settings in plain English.
+Also: how full the card is (with a warning when it's nearly full), select-and-delete and "delete all loop recordings", switching between the cameras of a multi-camera set-up (front, rear, interior…), taking a photo or keeping the current clip over Bluetooth without joining Wi-Fi, a warning when a VPN would get in the way, and the camera's settings in plain English.
 
 The Bluetooth and Wi-Fi details were worked out on a Dash Cam Mini 2. Other Garmin dash cams appear to use the same Bluetooth services and Wi-Fi API.
 

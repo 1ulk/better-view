@@ -36,7 +36,27 @@ describe('parseNetworkMemberInfo', () => {
     ]);
   });
 
+  it('reads every linked camera', () => {
+    // Three cameras: the 67W above plus two made-up ones, in the same layout.
+    const entry = (mac: string, passwordAndSsid: string) => [...fromHex(mac), ...new TextEncoder().encode(passwordAndSsid), 0];
+    const entries = [
+      ...MINI2_NETWORK_MEMBER_INFO.subarray(2, 30),
+      ...entry('01 02 03 04 05 06', 'abcdefghijDC Mini2-12345'),
+      ...entry('0A 0B 0C 0D 0E 0F', '0123456789DC57-55555'),
+    ];
+    const bytes = Uint8Array.from([entries.length + 2, 3, ...entries, 0, 0]);
+    expect(parseNetworkMemberInfo(bytes).map((camera) => camera.ssid)).toEqual(['DC67W-00002', 'DC Mini2-12345', 'DC57-55555']);
+    expect(parseNetworkMemberInfo(bytes)[1]).toEqual({ mac: '01:02:03:04:05:06', password: 'abcdefghij', ssid: 'DC Mini2-12345' });
+  });
+
+  it('trusts nothing when the count does not match the entries', () => {
+    const claimsTwo = MINI2_NETWORK_MEMBER_INFO.slice();
+    claimsTwo[1] = 2;
+    expect(parseNetworkMemberInfo(claimsTwo)).toEqual([]);
+  });
+
   it('is empty when no camera is linked', () => {
     expect(parseNetworkMemberInfo(new Uint8Array(32))).toEqual([]);
+    expect(parseNetworkMemberInfo(new Uint8Array(0))).toEqual([]);
   });
 });

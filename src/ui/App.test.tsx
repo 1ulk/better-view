@@ -101,6 +101,29 @@ describe('footage', () => {
     await vi.waitFor(() => expect(screen.queryByText(/card is nearly full/)).not.toBeInTheDocument());
   });
 
+  it('switches between the cameras of a multi-camera set-up', async () => {
+    const user = await openDemoCamera();
+    const cameras = screen.getByRole('radiogroup', { name: 'Camera' });
+    expect(within(cameras).getByRole('radio', { name: 'Dash Cam 67W' })).toBeChecked();
+
+    // Changes on one camera stay with that camera.
+    await user.click(screen.getByRole('button', { name: 'Video GRMN0118.MP4' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: /really delete/i }));
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Video GRMN0118.MP4' })).not.toBeInTheDocument());
+
+    // Switching waits until the delete has finished (it also re-reads the card's free space).
+    const rear = within(cameras).getByRole('radio', { name: 'Dash Cam Mini 2' });
+    await vi.waitFor(() => expect(rear).toBeEnabled());
+    await user.click(rear);
+    await screen.findByRole('heading', { name: 'Dash Cam Mini 2' }, CONNECT_TIMEOUT);
+    expect(screen.getByRole('button', { name: 'Video GRMN0118.MP4' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'Dash Cam 67W' }));
+    await screen.findByRole('heading', { name: 'Dash Cam 67W' }, CONNECT_TIMEOUT);
+    expect(screen.queryByRole('button', { name: 'Video GRMN0118.MP4' })).not.toBeInTheDocument();
+  });
+
   it('closes the viewer with Escape', async () => {
     const user = await openDemoCamera();
     await user.click(screen.getByRole('button', { name: 'Video GRMN0118.MP4' }));

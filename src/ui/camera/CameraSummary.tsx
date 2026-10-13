@@ -23,14 +23,24 @@ export function CameraSummary({ camera, onShowLoop }: { camera: CameraState; onS
           <button className="secondary" onClick={camera.refresh} disabled={busy}>
             {camera.pending === 'refresh' ? 'Refreshing…' : 'Refresh'}
           </button>
-          {camera.otherCameras.map((network) => (
-            <button key={network.ssid} className="secondary" onClick={() => camera.switchCamera(network)} disabled={busy}>
-              Switch to {network.ssid}
-            </button>
-          ))}
         </>
       }
     >
+      {camera.cameras.length > 1 && (
+        <div className="segmented" role="radiogroup" aria-label="Camera">
+          {camera.cameras.map(({ network, label, current }) => (
+            <button
+              key={network.ssid}
+              role="radio"
+              aria-checked={current}
+              disabled={busy && !current}
+              onClick={() => !current && camera.switchCamera(network)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {storage && (
         <div className="storage">
           <div

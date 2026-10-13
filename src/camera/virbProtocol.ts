@@ -65,8 +65,6 @@ export interface CameraMediaItem {
   kind: MediaKind;
   url: string;
   thumbnailUrl?: string;
-  /** A smaller copy of the video, when the camera made one. */
-  lowResUrl?: string;
   /** The camera can render a thumbnail on request (`thumbQuery`). */
   canQueryThumbnail: boolean;
   date?: Date;
@@ -76,6 +74,17 @@ export interface CameraMediaItem {
   favorite: boolean;
   /** The camera's own category: "unsaved" (loop), "saved", "incident", "parking". */
   subtype?: string;
+  /** Clips recorded in one go share a drive id (`groupId`) and are numbered by `index`. */
+  driveId?: number;
+  clipIndex?: number;
+}
+
+/** What `status` reports. Sizes in bytes. */
+export interface CameraStatus {
+  totalBytes?: number;
+  availableBytes?: number;
+  state?: string;
+  batteryLevel?: number;
 }
 
 export interface CameraFeature {
@@ -159,16 +168,26 @@ export function parseMediaList(response: Json): CameraMediaItem[] {
         kind,
         url,
         thumbnailUrl: asString(item.thumbnailUrl) ?? asString(item.thumbnail) ?? (kind === 'photo' ? url : undefined),
-        lowResUrl: asString(item.lowResVideoPath),
         canQueryThumbnail: typeof item.thumbInfo === 'object' && item.thumbInfo !== null,
         date: parseDate(item.date),
         durationSeconds: asNumber(item.duration),
         sizeBytes: asNumber(item.fileSize) ?? asNumber(item.size),
         favorite: asBoolean(item.favorite) || isKeptSubtype(item.subtype),
         subtype: asString(item.subtype),
+        driveId: asNumber(item.groupId),
+        clipIndex: asNumber(item.index),
       },
     ];
   });
+}
+
+export function parseStatus(response: Json): CameraStatus {
+  return {
+    totalBytes: asNumber(response.totalSpace),
+    availableBytes: asNumber(response.availableSpace),
+    state: asString(response.state),
+    batteryLevel: asNumber(response.batteryLevel),
+  };
 }
 
 /** Dash cams mark loop recordings "unsaved"; any other subtype is footage the camera keeps. */

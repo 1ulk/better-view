@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSimulatedCamera } from './simulatedCamera';
 import { httpTransport, VirbClient } from './virbClient';
-import { humanizeFeatureName, parseDeviceInfo, parseFeatures, parseMediaList, VirbCommandError } from './virbProtocol';
+import { humanizeFeatureName, parseDeviceInfo, parseFeatures, parseMediaList, parseStatus, VirbCommandError } from './virbProtocol';
 
 describe('parsing camera replies', () => {
   it('reads device info from an array or an object', () => {
@@ -13,13 +13,13 @@ describe('parsing camera replies', () => {
   it('normalises media items and skips ones without a URL', () => {
     const items = parseMediaList({
       media: [
-        { name: 'GRMN0001.MP4', type: 'video', url: 'http://192.168.0.1/DCIM/GRMN0001.MP4', date: 1_700_000_000, duration: '60', size: 10, favorite: 1, lowResVideoPath: '/low/1.mp4' },
+        { name: 'GRMN0001.MP4', type: 'video', url: 'http://192.168.0.1/DCIM/GRMN0001.MP4', date: 1_700_000_000, duration: '60', size: 10, favorite: 1, groupId: 160, index: 2 },
         { name: 'GRMN0002.JPG', url: 'http://192.168.0.1/DCIM/GRMN0002.JPG' },
         { name: 'broken' },
       ],
     });
     expect(items).toHaveLength(2);
-    expect(items[0]).toMatchObject({ kind: 'video', durationSeconds: 60, favorite: true, lowResUrl: '/low/1.mp4' });
+    expect(items[0]).toMatchObject({ kind: 'video', durationSeconds: 60, favorite: true, driveId: 160, clipIndex: 2 });
     expect(items[0]!.date?.toISOString()).toBe('2023-11-14T22:13:20.000Z');
     // Photos are their own thumbnail when the camera doesn't name one.
     expect(items[1]).toMatchObject({ kind: 'photo', thumbnailUrl: items[1]!.url, favorite: false });
@@ -66,6 +66,12 @@ describe('synthetic replies in the Mini 2 format', () => {
     duration: 60,
     lensMode: 'frontLensOnly',
   };
+
+  it('reads storage from status', () => {
+    expect(
+      parseStatus({ apiMin: 3, batteryLevel: 100, totalSpace: 16000000000, availableSpace: 1000000000, wifiMode: 'AP', state: 'idle', result: 1 }),
+    ).toEqual({ totalBytes: 16000000000, availableBytes: 1000000000, state: 'idle', batteryLevel: 100 });
+  });
 
   it('formats numeric firmware', () => {
     expect(parseDeviceInfo(deviceInfo)).toMatchObject({ model: 'Dash Cam Mini 2', firmware: '3.80', partNumber: '006-B3831-00' });

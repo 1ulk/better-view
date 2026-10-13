@@ -24,7 +24,6 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
   // The parent keys this component by item, so this state starts fresh for every item.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [playbackFailed, setPlaybackFailed] = useState(false);
-  const [lowRes, setLowRes] = useState(false);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -37,7 +36,6 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
   }, [previous, next, onClose, onNavigate]);
 
   if (!item) return null;
-  const videoUrl = lowRes && item.lowResUrl ? item.lowResUrl : item.url;
   const details = [
     item.date && fullDate.format(item.date),
     item.durationSeconds !== undefined && formatDuration(item.durationSeconds),
@@ -51,7 +49,7 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
         <div className="viewer-stage">
           {item.kind === 'video' && !playbackFailed && (
             <video
-              src={videoUrl}
+              src={item.url}
               poster={item.thumbnailUrl}
               controls
               autoPlay
@@ -86,12 +84,6 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
             <div className="muted small">{details.join(' · ')}</div>
           </div>
           <div className="button-row">
-            {item.kind === 'video' && item.lowResUrl && (
-              <label className="inline-toggle">
-                <input type="checkbox" checked={lowRes} onChange={(event) => setLowRes(event.target.checked)} />
-                Low-res
-              </label>
-            )}
             {/* The app's WebView can't save links; downloading is browser-only for now. */}
             {!isNativeApp() && (
               <a className="button secondary" href={item.url} download={item.name}>

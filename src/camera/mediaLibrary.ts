@@ -1,5 +1,5 @@
 /** Presentation helpers for the media browser: filtering, grouping and formatting. */
-import type { CameraMediaItem, MediaKind } from './virbProtocol';
+import type { CameraMediaItem, CameraStatus, MediaKind } from './virbProtocol';
 
 /**
  * Dash cams keep events (saved clips, incidents) and parking-mode clips until
@@ -73,4 +73,57 @@ export function formatBytes(bytes: number): string {
     unit++;
   }
   return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+/** A short label for the camera's category, shown on tiles. Loop recordings and photos get none. */
+export function categoryLabel(item: CameraMediaItem): string | undefined {
+  switch (item.subtype) {
+    case 'incident':
+      return 'Incident';
+    case 'parking':
+      return 'Parking';
+    case 'saved':
+      return 'Saved';
+    default:
+      return undefined;
+  }
+}
+
+/** Every clip of the drive `item` belongs to, in recording order. */
+export function driveOf(items: CameraMediaItem[], item: CameraMediaItem): CameraMediaItem[] {
+  if (item.kind !== 'video' || item.driveId === undefined) return [item];
+  return items
+    .filter((other) => other.kind === 'video' && other.driveId === item.driveId && other.subtype === item.subtype)
+    .sort((a, b) => (a.clipIndex ?? 0) - (b.clipIndex ?? 0));
+}
+
+/** The clip recorded straight after `item` in the same drive, if any. */
+export function nextInDrive(items: CameraMediaItem[], item: CameraMediaItem): CameraMediaItem | undefined {
+  const drive = driveOf(items, item);
+  return drive[drive.findIndex((clip) => clip.id === item.id) + 1];
+}
+
+export function totalBytes(items: CameraMediaItem[]): number {
+  return items.reduce((sum, item) => sum + (item.sizeBytes ?? 0), 0);
+}
+
+/** Below this much free space, the camera is overwriting loop recordings almost immediately. */
+const LOW_SPACE_FRACTION = 0.1;
+
+export interface StorageSummary {
+  usedFraction: number;
+  availableBytes: number;
+  totalBytes: number;
+  low: boolean;
+}
+
+export function storageSummary(status: CameraStatus | undefined): StorageSummary | undefined {
+  if (!status?.totalBytes || status.availableBytes === undefined) return undefined;
+  const usedFraction = 1 - status.availableBytes / status.totalBytes;
+  return {
+    usedFraction,
+    availableBytes: status.availableBytes,
+    totalBytes: status.totalBytes,
+    low: status.availableBytes / status.totalBytes < LOW_SPACE_FRACTION,
+  };
 }

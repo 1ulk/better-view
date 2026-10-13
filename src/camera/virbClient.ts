@@ -9,9 +9,11 @@ import {
   parseDeviceInfo,
   parseFeatures,
   parseMediaList,
+  parseStatus,
   type CameraFeature,
   type CameraInfo,
   type CameraMediaItem,
+  type CameraStatus,
   type VirbCommand,
 } from './virbProtocol';
 
@@ -34,9 +36,8 @@ export class VirbClient {
     return parseDeviceInfo(await this.call(commands.deviceInfo()));
   }
 
-  async status(): Promise<Record<string, unknown>> {
-    const { result: _result, ...status } = await this.call(commands.status());
-    return status;
+  async status(): Promise<CameraStatus> {
+    return parseStatus(await this.call(commands.status()));
   }
 
   /** Every photo and video on the card, newest first. */

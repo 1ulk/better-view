@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { filterMedia, formatBytes, formatDuration, groupByDay } from './mediaLibrary';
+import {
+  categoryLabel,
+  driveOf,
+  filterMedia,
+  formatBytes,
+  formatDuration,
+  groupByDay,
+  nextInDrive,
+  storageSummary,
+  totalBytes,
+} from './mediaLibrary';
 import type { CameraMediaItem } from './virbProtocol';
 
 const item = (name: string, kind: CameraMediaItem['kind'], date?: Date, favorite = false): CameraMediaItem => ({
@@ -54,5 +64,44 @@ describe('formatting', () => {
     expect(formatBytes(1_800_000)).toBe('1.8 MB');
     expect(formatBytes(112_000_000)).toBe('112 MB');
     expect(formatBytes(21_474_836_480)).toBe('21 GB');
+  });
+});
+
+describe('drives', () => {
+  const clip = (name: string, driveId: number, clipIndex: number, subtype = 'unsaved'): CameraMediaItem => ({
+    ...item(name, 'video'),
+    driveId,
+    clipIndex,
+    subtype,
+    sizeBytes: 100,
+  });
+  const clips = [clip('c', 7, 2), clip('a', 7, 0), clip('x', 8, 0), clip('b', 7, 1), clip('s', 7, 0, 'saved')];
+
+  it('collects a drive in recording order, keeping categories apart', () => {
+    expect(driveOf(clips, clips[0]!).map((entry) => entry.name)).toEqual(['a', 'b', 'c']);
+    expect(driveOf(clips, clips[4]!).map((entry) => entry.name)).toEqual(['s']);
+  });
+
+  it('finds the next clip, and nothing after the last one', () => {
+    expect(nextInDrive(clips, clips[1]!)?.name).toBe('b');
+    expect(nextInDrive(clips, clips[0]!)).toBeUndefined();
+  });
+
+  it('totals sizes', () => {
+    expect(totalBytes(clips)).toBe(500);
+  });
+});
+
+describe('labels and storage', () => {
+  it('labels kept footage only', () => {
+    expect(categoryLabel({ ...item('a', 'video'), subtype: 'incident' })).toBe('Incident');
+    expect(categoryLabel({ ...item('a', 'video'), subtype: 'unsaved' })).toBeUndefined();
+  });
+
+  it('flags a card under 10% free', () => {
+    // Synthetic example with less than 10% free.
+    expect(storageSummary({ totalBytes: 16_000_000_000, availableBytes: 1_000_000_000 })).toMatchObject({ low: true });
+    expect(storageSummary({ totalBytes: 100, availableBytes: 50 })).toMatchObject({ low: false, usedFraction: 0.5 });
+    expect(storageSummary(undefined)).toBeUndefined();
   });
 });

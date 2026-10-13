@@ -6,3 +6,5 @@ decompiled/
 # Reports sent from phones by the Bluetooth explorer.
 reports/
 *.apkm
+# Sample clips from the camera, for working out formats (large, personal).
+samples/

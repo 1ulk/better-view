@@ -52,6 +52,19 @@ The camera runs nginx; unknown commands get an HTML error page rather than JSON.
 
 The app plays the preview first while its clip cache (`android/…/clipcache/`) copies the full file, then switches over.
 
+**GPS in the clip** [observed, Mini 2]: the MP4 has a third track, `hdlr` type `text`, named "Ambarella EXT", with one sample per second (timescale 1000, 1000 ms each). Each sample is 22 bytes: a u16 length (20), the tag `PNDM`, then big-endian fields:
+
+| Bytes after `PNDM` | Field |
+| --- | --- |
+| 0–3 | always 0 in the sample; unknown |
+| 4–5 | speed, km/h (matches distance over time; not mph) |
+| 6 | 1 throughout (perhaps GPS fix) |
+| 7 | 1 for a single second mid-clip, likely the incident trigger |
+| 8–11 | latitude, signed, Garmin semicircles (degrees = value × 180 / 2³¹) |
+| 12–15 | longitude, same units |
+
+Positions repeat for 1–3 s between fixes. The track's `stco`/`stsz` give each sample's offset and size, and these come after the media data, in `moov` at the end of the file.
+
 **Bluetooth after joining:** not needed. With Bluetooth disconnected the hotspot stayed up and throughput was unchanged (~69 Mbit/s either way, against 14.8 Mbit/s per clip), so the app releases Bluetooth once it has joined [observed].
 
 **Rejected joins:** right after an earlier session, the camera can refuse association (`assoc_reject_status 56`, four times in a row) until the old connection times out; a retry ~20 s later succeeded [observed]. The app retries once.

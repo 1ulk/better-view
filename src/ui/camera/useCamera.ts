@@ -8,7 +8,7 @@ import { runConnectFlow, type ConnectStep } from '../../camera/connectFlow';
 import { createSimulatedCamera } from '../../camera/simulatedCamera';
 import { httpTransport, VirbClient } from '../../camera/virbClient';
 import type { CameraInfo, CameraMediaItem } from '../../camera/virbProtocol';
-import { CameraWifi, isNativeApp, type CameraNetworkDetails } from '../../platform/nativeApp';
+import { CameraWifi, isNativeApp, joinCameraWifi, type CameraNetworkDetails } from '../../platform/nativeApp';
 import { useAsyncAction } from '../shared';
 import { useThumbnails } from './useThumbnails';
 
@@ -38,10 +38,12 @@ export function useCamera() {
   const [connection, setConnection] = useState<CameraConnection | null>(null);
   const [media, setMedia] = useState<CameraMediaItem[]>([]);
   const [step, setStep] = useState<ConnectStep | null>(null);
+  /** A clip is open in the viewer: give it the camera's bandwidth. */
+  const [viewing, setViewing] = useState(false);
   const bluetooth = useRef<CameraBluetooth | null>(null);
   const action = useAsyncAction<CameraAction>();
   const { run } = action;
-  const thumbnails = useThumbnails(connection?.client, media);
+  const thumbnails = useThumbnails(connection?.client, media, viewing);
   // Fold thumbnails in as they arrive, so components just read `item.thumbnailUrl`.
   const mediaWithThumbnails = useMemo(
     () => media.map((item) => (item.thumbnailUrl || !thumbnails[item.id] ? item : { ...item, thumbnailUrl: thumbnails[item.id] })),
@@ -76,7 +78,7 @@ export function useCamera() {
         try {
           const result = await runConnectFlow({
             connectBluetooth: () => connectCameraBluetooth({ choose, onDisconnect: () => (bluetooth.current = null) }),
-            joinWifi: async (network) => (joined = await CameraWifi.connect(network)),
+            joinWifi: async (network) => (joined = await joinCameraWifi(network)),
             // The hotspot's gateway is the camera; fall back to the usual addresses.
             openFootage: () =>
               firstAnswering(cameraAddresses(joined), (host) => openCamera(clientFor(host), host, false)),
@@ -133,6 +135,7 @@ export function useCamera() {
     connection,
     media: mediaWithThumbnails,
     step,
+    setViewing,
     pending: action.pending,
     error: action.error,
     clearError: action.clearError,

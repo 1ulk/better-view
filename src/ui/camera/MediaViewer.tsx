@@ -50,7 +50,15 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
       <div className="viewer" role="dialog" aria-modal="true" aria-label={item.name} onClick={(event) => event.stopPropagation()}>
         <div className="viewer-stage">
           {item.kind === 'video' && !playbackFailed && (
-            <video src={videoUrl} poster={item.thumbnailUrl} controls autoPlay playsInline onError={() => setPlaybackFailed(true)} />
+            <video
+              src={videoUrl}
+              poster={item.thumbnailUrl}
+              controls
+              autoPlay
+              playsInline
+              preload="auto"
+              onError={() => setPlaybackFailed(true)}
+            />
           )}
           {item.kind === 'video' && playbackFailed && (
             <div className="viewer-message">

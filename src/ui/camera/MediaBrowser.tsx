@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { filterMedia, formatDuration, groupByDay, type MediaFilter } from '../../camera/mediaLibrary';
 import type { CameraMediaItem } from '../../camera/virbProtocol';
 import { CameraIcon, ImageIcon, PlayIcon, StarIcon } from '../icons';
@@ -23,6 +23,13 @@ export function MediaBrowser({ camera }: { camera: CameraState }) {
   const days = useMemo(() => groupByDay(visible), [visible]);
   const busy = camera.pending !== null;
   const { info } = camera.connection!;
+  const { setViewing } = camera;
+
+  // While a clip is open, background thumbnail loading pauses so playback gets the bandwidth.
+  useEffect(() => {
+    setViewing(openId !== null);
+    return () => setViewing(false);
+  }, [openId, setViewing]);
 
   return (
     <div className="stack">

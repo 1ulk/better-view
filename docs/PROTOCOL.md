@@ -42,6 +42,16 @@ The camera runs nginx; unknown commands get an HTML error page rather than JSON.
 
 **Wi-Fi power save:** with `powerSave: "1m"` the camera drops its hotspot about a minute after the last request (Android logs a "nonlocal disconnection"). The app polls `status` every 20 s while connected.
 
+**Video files and speed** [observed, Mini 2]:
+
+- Each clip has a low-res copy at `lowResVideoPath` (`…/GRMNxxxx.GLV`): a 640×368 MP4 about 14× smaller, which plays in a browser `<video>` and starts in well under a second. A few clips lack one (404).
+- The full `.MP4` stores its index (`moov`) after the media data, and the file on the card is padded with zeros past the real size (`fileSize`). For example, a synthetic 58,000,000-byte clip might occupy a 67,108,864-byte file. A player has to fetch the start, jump to the end for the index, then come back.
+- The camera answers each HTTP request slowly (0.1–5 s to first byte) and sends about 1.9 MB/s on one connection, 2.2 MB/s across two, while clips are recorded at about 1.85–1.94 MB/s. Streaming full quality therefore has almost no headroom.
+- **Open-ended byte ranges only.** `Range: bytes=0-` runs at full speed; a bounded `Range: bytes=0-49999999` ran about 75× slower in the local test.
+- The camera refuses `deleteFile` for a file that's open (playing or downloading) and accepts it once closed.
+
+The app plays the preview first while its clip cache (`android/…/clipcache/`) copies the full file, then switches over.
+
 **Bluetooth after joining:** not needed. With Bluetooth disconnected the hotspot stayed up and throughput was unchanged (~69 Mbit/s either way, against 14.8 Mbit/s per clip), so the app releases Bluetooth once it has joined [observed].
 
 **Rejected joins:** right after an earlier session, the camera can refuse association (`assoc_reject_status 56`, four times in a row) until the old connection times out; a retry ~20 s later succeeded [observed]. The app retries once.

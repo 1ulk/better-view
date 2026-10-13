@@ -104,6 +104,13 @@ export function nextInDrive(items: CameraMediaItem[], item: CameraMediaItem): Ca
   return drive[drive.findIndex((clip) => clip.id === item.id) + 1];
 }
 
+/** Items recorded more than `months` calendar months before `now`. Undated items are never included. */
+export function olderThan(items: CameraMediaItem[], months: number, now: Date = new Date()): CameraMediaItem[] {
+  const cutoff = new Date(now);
+  cutoff.setMonth(cutoff.getMonth() - months);
+  return items.filter((item) => item.date !== undefined && item.date < cutoff);
+}
+
 export function totalBytes(items: CameraMediaItem[]): number {
   return items.reduce((sum, item) => sum + (item.sizeBytes ?? 0), 0);
 }

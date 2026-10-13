@@ -15,6 +15,7 @@ import { createSimulatedCamera, DEMO_CAMERAS } from '../../camera/simulatedCamer
 import { httpTransport, VirbClient } from '../../camera/virbClient';
 import type { CameraInfo, CameraMediaItem, CameraStatus } from '../../camera/virbProtocol';
 import { CameraWifi, isNativeApp, joinCameraWifi, type CameraNetworkDetails } from '../../platform/nativeApp';
+import { abortable, isCancelled } from '../../util/async';
 import { useAsyncAction } from '../shared';
 import { useThumbnails } from './useThumbnails';
 
@@ -55,6 +56,15 @@ export function useCamera() {
   const [models, setModels] = useState(knownCameraModels);
   /** The demo's simulated cameras, kept while switching between them so changes stick. */
   const demoClients = useRef(new Map<string, VirbClient>());
+  /** Aborts the connection attempt in progress (the Cancel button). */
+  const connecting = useRef<AbortController | null>(null);
+
+  /** A fresh signal for a new connection attempt, replacing any earlier one. */
+  const startConnecting = useCallback(() => {
+    connecting.current?.abort();
+    connecting.current = new AbortController();
+    return connecting.current.signal;
+  }, []);
   const [step, setStep] = useState<ConnectStep | null>(null);
   /** A short "it worked" message, e.g. after a Bluetooth quick action. */
   const [notice, setNotice] = useState<string | null>(null);
@@ -94,10 +104,13 @@ export function useCamera() {
   }, []);
 
   /** Join `network` and open the camera on it, remembering what Android reports about the join. */
-  const joinDeps = useCallback(() => {
+  const joinDeps = useCallback((signal: AbortSignal) => {
     let joined: CameraNetworkDetails = {};
     const deps: JoinFlowDeps = {
-      joinWifi: async (network) => (joined = await joinCameraWifi(network)),
+      signal,
+      // Releasing the network request is what makes a pending join give up.
+      joinWifi: async (network) =>
+        (joined = await abortable(joinCameraWifi(network), signal, () => void CameraWifi.disconnect().catch(() => undefined))),
       // The hotspot's gateway is the camera; fall back to the usual addresses.
       openFootage: (network) =>
         firstAnswering(cameraAddresses(joined), (host) => openCamera(clientFor(host), host, false, network)),
@@ -144,18 +157,20 @@ export function useCamera() {
   const connectWithBluetooth = useCallback(
     (choose = false) =>
       run('bluetooth', async () => {
-        const { deps, joined } = joinDeps();
+        const signal = startConnecting();
+        const { deps, joined } = joinDeps(signal);
         try {
-          const result = await runConnectFlow({ ...deps, connectBluetooth: () => connectCameraBluetooth({ choose }) });
+          const result = await runConnectFlow({ ...deps, connectBluetooth: () => connectCameraBluetooth({ choose, signal }) });
           setCameraGroup([result.network, ...result.linkedCameras]);
           // The hotspot stays up without Bluetooth (measured on a Mini 2), so let the camera go.
           await result.bluetooth.disconnect().catch(() => undefined);
         } catch (error) {
           setStep(null);
+          if (isCancelled(error)) return;
           throw joined().address ? explainJoinFailure(error as Error, joined()) : error;
         }
       }),
-    [joinDeps, run],
+    [joinDeps, run, startConnecting],
   );
 
   const labels = useMemo(() => cameraLabels(cameraGroup, models), [cameraGroup, models]);
@@ -169,26 +184,41 @@ export function useCamera() {
         setMedia([]);
         setStatus(undefined);
         if (wasDemo) return openCamera(demoClient(network.ssid), 'demo', true, network);
-        const { deps, joined } = joinDeps();
+        const { deps, joined } = joinDeps(startConnecting());
         try {
           await runJoinFlow(network, deps);
         } catch (error) {
           setStep(null);
+          if (isCancelled(error)) return;
           if (joined().address) throw explainJoinFailure(error as Error, joined());
           throw new Error(
             `Couldn't find the Wi-Fi of ${labels.get(network.ssid) ?? network.ssid}; it's probably switched off. Use "Use a different camera" to wake it over Bluetooth.`,
           );
         }
       }),
-    [connection?.isDemo, demoClient, joinDeps, labels, openCamera, run],
+    [connection?.isDemo, demoClient, joinDeps, labels, openCamera, run, startConnecting],
   );
+
+  /** Stop connecting (Bluetooth search, Wi-Fi join or waiting for the camera). */
+  const cancelConnecting = useCallback(() => {
+    connecting.current?.abort();
+    connecting.current = null;
+    setStep(null);
+    // Already on the camera's Wi-Fi? Go back to the phone's normal connection.
+    if (isNativeApp()) void CameraWifi.disconnect().catch(() => undefined);
+  }, []);
 
   /** Take a photo or keep the current clip over Bluetooth, without joining the camera's Wi-Fi. */
   const quickAction = useCallback(
     (kind: QuickAction) =>
       run('quick', async () => {
         setNotice(null);
-        const bluetooth = await connectCameraBluetooth();
+        const signal = startConnecting();
+        const bluetooth = await connectCameraBluetooth({ signal }).catch((error: unknown) => {
+          if (isCancelled(error)) return null;
+          throw error;
+        });
+        if (!bluetooth) return;
         try {
           await (kind === 'photo' ? takePhoto(bluetooth) : saveCurrentClip(bluetooth));
         } finally {
@@ -196,7 +226,7 @@ export function useCamera() {
         }
         setNotice(kind === 'photo' ? 'Photo taken.' : 'Clip saved. It will show under Events.');
       }),
-    [run],
+    [run, startConnecting],
   );
 
   /** Run something against the camera, then reload the media list. */
@@ -261,6 +291,7 @@ export function useCamera() {
     connectWithBluetooth,
     switchCamera,
     quickAction,
+    cancelConnecting,
     refresh: () => thenRefresh('refresh', async () => undefined),
     saveVideo: () => thenRefresh('save', (client) => client.saveVideo()),
     snapPicture: () => thenRefresh('snap', (client) => client.snapPicture()),

@@ -334,6 +334,11 @@ button.danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ok) 9%, var(--surface));
 }
 
+.callout.confirm {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .callout.warn {
   border-color: color-mix(in srgb, var(--warn) 45%, transparent);
   background: color-mix(in srgb, var(--warn) 9%, var(--surface));
@@ -641,6 +646,16 @@ button.danger:hover:not(:disabled) {
 .media-toolbar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.stack[data-viewing] > :not(.viewer-backdrop) {
+  visibility: hidden;
+}
+
+.inline-select {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
 }

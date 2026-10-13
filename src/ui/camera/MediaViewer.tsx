@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { driveOf, formatBytes, formatDuration, nextInDrive } from '../../camera/mediaLibrary';
 import type { CameraMediaItem } from '../../camera/virbProtocol';
 import { isNativeApp } from '../../platform/nativeApp';
 import { ChevronIcon, CloseIcon } from '../icons';
 import { ConfirmButton, ErrorCallout } from '../shared';
-import { useSaveToPhone } from './useSaveToPhone';
+import { useSaveToPhone, type SaveState } from './useSaveToPhone';
 
 interface MediaViewerProps {
   items: CameraMediaItem[];
@@ -25,6 +25,8 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
   const next = items[index + 1];
   // The parent keys this component by item, so this state starts fresh for every item.
   const [playbackFailed, setPlaybackFailed] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  const saving = useSaveToPhone(item);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -37,6 +39,24 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
   }, [previous, next, onClose, onNavigate]);
 
   if (!item) return null;
+
+  // Saving downloads the clip again; playing at the same time would split the camera's slow Wi-Fi between the two.
+  const save = () => {
+    video.current?.pause();
+    void saving.save();
+  };
+
+  // The camera won't delete a file it's still streaming, so stop the player first.
+  const deleteItem = () => {
+    const player = video.current;
+    if (player) {
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
+    }
+    void onDelete(item);
+  };
+
   // A drive is recorded as one-minute clips; play straight on into the next one.
   const drive = driveOf(items, item);
   const nextClip = nextInDrive(items, item);
@@ -53,6 +73,7 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
         <div className="viewer-stage">
           {item.kind === 'video' && !playbackFailed && (
             <video
+              ref={video}
               src={item.url}
               poster={item.thumbnailUrl}
               controls
@@ -90,13 +111,19 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
           </div>
           <div className="button-row">
             {isNativeApp() && !isDemo ? (
-              <SaveButtons item={item} />
+              <SaveButtons state={saving.state} onSave={save} onShare={saving.share} />
             ) : (
               <a className="button secondary" href={item.url} download={item.name}>
                 Download
               </a>
             )}
-            <ConfirmButton confirm="Really delete?" busy={deleting} busyLabel="Deleting…" onConfirm={() => void onDelete(item)}>
+            <ConfirmButton
+              confirm="Really delete?"
+              busy={deleting}
+              busyLabel="Deleting…"
+              disabled={saving.state.stage === 'saving'}
+              onConfirm={deleteItem}
+            >
               Delete
             </ConfirmButton>
             <button className="icon-button" aria-label="Close" onClick={onClose}>
@@ -109,13 +136,18 @@ export function MediaViewer({ items, openId, isDemo, deleting, onNavigate, onClo
   );
 }
 
+interface SaveButtonsProps {
+  state: SaveState;
+  onSave(): void;
+  onShare(): void;
+}
+
 /** "Save to phone" with progress, then "Share" once it's in the gallery. */
-function SaveButtons({ item }: { item: CameraMediaItem }) {
-  const { state, save, share } = useSaveToPhone(item);
+function SaveButtons({ state, onSave, onShare }: SaveButtonsProps) {
   switch (state.stage) {
     case 'idle':
       return (
-        <button className="secondary" onClick={save}>
+        <button className="secondary" onClick={onSave}>
           Save to phone
         </button>
       );
@@ -126,12 +158,12 @@ function SaveButtons({ item }: { item: CameraMediaItem }) {
         </button>
       );
     case 'saved':
-      return <button onClick={share}>Share</button>;
+      return <button onClick={onShare}>Share</button>;
     case 'failed':
       return (
         <>
           <ErrorCallout error={state.error} />
-          <button className="secondary" onClick={save}>
+          <button className="secondary" onClick={onSave}>
             Try again
           </button>
         </>

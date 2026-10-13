@@ -5,17 +5,21 @@ import { lastVisit } from '../../camera/lastVisit';
 import { isNativeApp } from '../../platform/nativeApp';
 import { Card, ErrorCallout, Notice } from '../shared';
 import { DEFAULT_CAMERA_ADDRESS, type CameraState } from './useCamera';
-import { useVpnCheck } from './useVpnCheck';
+import { usePhoneChecks } from './usePhoneChecks';
 
 const STEPS: ConnectStep[] = ['finding', 'reading', 'switching-on', 'joining', 'waiting'];
 
-const visitTime = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+const visitTime = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+});
 
 export function CameraConnect({ camera }: { camera: CameraState }) {
   const native = isNativeApp();
   const connecting = camera.pending === 'bluetooth' || camera.pending === 'switch';
   const rememberedName = native ? rememberedCamera()?.name : undefined;
-  const vpnActive = useVpnCheck();
+  const { vpnActive, bluetoothOff } = usePhoneChecks();
 
   return (
     <div className="stack">
@@ -27,20 +31,34 @@ export function CameraConnect({ camera }: { camera: CameraState }) {
             : 'Connecting to a real camera needs the Android app. In the browser you can try the demo camera below.'
         }
         actions={
-          <>
-            {native && rememberedCamera() && (
-              <button className="secondary" onClick={() => camera.connectWithBluetooth(true)} disabled={camera.pending !== null}>
-                Use a different camera
-              </button>
-            )}
-            <button onClick={() => camera.connectWithBluetooth()} disabled={camera.pending !== null || !native}>
-              {connecting ? 'Connecting…' : rememberedName ? `Connect to ${rememberedName}` : 'Connect'}
+          connecting ? (
+            <button className="secondary" onClick={camera.cancelConnecting}>
+              Cancel
             </button>
-          </>
+          ) : (
+            <>
+              {native && rememberedCamera() && (
+                <button
+                  className="secondary"
+                  onClick={() => camera.connectWithBluetooth(true)}
+                  disabled={camera.pending !== null}
+                >
+                  Use a different camera
+                </button>
+              )}
+              <button onClick={() => camera.connectWithBluetooth()} disabled={camera.pending !== null || !native}>
+                {rememberedName ? `Connect to ${rememberedName}` : 'Connect'}
+              </button>
+            </>
+          )
         }
       >
+        {bluetoothOff && <Notice tone="warn" message="Bluetooth is off. Connect will ask to switch it on." />}
         {vpnActive && (
-          <Notice tone="warn" message="A VPN is on. It sends the app's traffic away from the camera, so pause it before connecting." />
+          <Notice
+            tone="warn"
+            message="A VPN is on. It sends the app's traffic away from the camera, so pause it before connecting."
+          />
         )}
         {!camera.step && <LastVisitSummary />}
         {camera.step && <StepList current={camera.step} active={connecting} />}
@@ -77,9 +95,15 @@ function QuickActions({ camera, name }: { camera: CameraState; name: string }) {
           <button className="secondary" onClick={() => camera.quickAction('photo')} disabled={busy}>
             Take photo
           </button>
-          <button className="secondary" onClick={() => camera.quickAction('clip')} disabled={busy}>
-            {camera.pending === 'quick' ? 'Sending…' : 'Save clip'}
-          </button>
+          {camera.pending === 'quick' ? (
+            <button className="secondary" onClick={camera.cancelConnecting}>
+              Cancel
+            </button>
+          ) : (
+            <button className="secondary" onClick={() => camera.quickAction('clip')} disabled={busy}>
+              Save clip
+            </button>
+          )}
         </>
       }
     >

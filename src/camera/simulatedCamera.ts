@@ -87,6 +87,8 @@ export interface SimulatedCamera {
   transport: VirbTransport;
   /** Commands received, newest last. */
   readonly received: VirbCommand[];
+  /** Paths of files "in use" (being played or downloaded), which the camera won't delete. */
+  readonly openFiles: Set<string>;
 }
 
 interface SimulatedDevice {
@@ -121,6 +123,7 @@ export function createSimulatedCamera(
     { feature: 'dateTimeStamp', value: 'on', options: ['on', 'off'] },
   ];
   const received: VirbCommand[] = [];
+  const openFiles = new Set<string>();
   let nextIndex = 119;
   let availableSpace = 1_200_000_000;
 
@@ -164,6 +167,8 @@ export function createSimulatedCamera(
       case 'deleteFile': {
         // Like the real camera: paths only; a full URL matches nothing and is refused.
         const doomed = new Set(command.files as string[]);
+        // A file in use is refused. Whether a real camera deletes the rest of the batch isn't known; assume not.
+        if ([...doomed].some((path) => openFiles.has(path))) return { result: 0 };
         const before = media.length;
         for (let i = media.length - 1; i >= 0; i--) {
           if (!doomed.has(new URL(urlFor(media[i]!)).pathname)) continue;
@@ -185,6 +190,7 @@ export function createSimulatedCamera(
 
   return {
     received,
+    openFiles,
     transport: async (command) => {
       received.push(command);
       // A short pause so the UI's loading states are visible, like a real camera.

@@ -85,6 +85,25 @@ describe('runConnectFlow', () => {
   });
 });
 
+describe('cancelling', () => {
+  it('stops before joining and lets go of Bluetooth', async () => {
+    const camera = fakeCamera({ wifiOn: true });
+    const controller = new AbortController();
+    const joinWifi = vi.fn(async () => undefined);
+    await expect(
+      runConnectFlow({
+        connectBluetooth: async () => camera.bluetooth,
+        joinWifi,
+        openFootage: async () => undefined,
+        onStep: (step) => step === 'reading' && controller.abort(),
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow('Cancelled');
+    expect(joinWifi).not.toHaveBeenCalled();
+    expect(camera.state.disconnected).toBe(true);
+  });
+});
+
 describe('runJoinFlow', () => {
   it('joins a linked camera it already knows the Wi-Fi details of', async () => {
     const linked = { ssid: 'DC67W-00002', password: 'secret', mac: '00:00:00:00:00:01' };

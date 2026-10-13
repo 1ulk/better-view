@@ -48,6 +48,16 @@ export class VirbCommandError extends Error {
   }
 }
 
+/** Some files couldn't be deleted. The camera refuses files that are open (playing or being saved). */
+export class DeleteRefusedError extends Error {
+  constructor(readonly names: string[]) {
+    const list = names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
+    super(
+      `The camera wouldn't delete ${list}. It refuses files that are in use, so close the clip or let its save finish, then try again.`,
+    );
+  }
+}
+
 export interface CameraInfo {
   model: string;
   firmware?: string;

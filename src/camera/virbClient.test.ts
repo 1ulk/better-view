@@ -147,6 +147,33 @@ describe('VirbClient against the simulated camera', () => {
     expect((await client.mediaList()).filter((item) => item.kind === 'video')).toHaveLength(0);
   });
 
+  it('deletes everything it can when a file is in use, and names the one it could not', async () => {
+    const camera = createSimulatedCamera();
+    const client = new VirbClient(camera.transport);
+    const [first, second, third] = await client.mediaList();
+    camera.openFiles.add(new URL(second!.url).pathname);
+
+    await expect(client.deleteMedia([first!, second!, third!], { retryDelayMs: 0 })).rejects.toThrow(
+      `The camera wouldn't delete ${second!.name}`,
+    );
+    const left = (await client.mediaList()).map((item) => item.id);
+    expect(left).toContain(second!.id);
+    expect(left).not.toContain(first!.id);
+    expect(left).not.toContain(third!.id);
+  });
+
+  it('deletes a file once the camera has let go of it', async () => {
+    const camera = createSimulatedCamera();
+    const client = new VirbClient(camera.transport);
+    const [first] = await client.mediaList();
+    const path = new URL(first!.url).pathname;
+    camera.openFiles.add(path);
+    // The player closes the file while the client waits to retry.
+    setTimeout(() => camera.openFiles.delete(path), 50);
+    await client.deleteMedia([first!], { retryDelayMs: 200 });
+    expect((await client.mediaList()).some((item) => item.id === first!.id)).toBe(false);
+  });
+
   it('saves the current clip and snaps photos', async () => {
     const { client } = connect();
     const before = (await client.mediaList()).length;

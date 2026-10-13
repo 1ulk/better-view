@@ -94,7 +94,7 @@ describe('footage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Review loop recordings' }));
     expect(screen.getByRole('radio', { name: /loop recordings/i })).toBeChecked();
-    await user.click(screen.getByRole('button', { name: 'Delete all loop recordings' }));
+    await user.click(screen.getByRole('button', { name: 'Delete 6' }));
     await user.click(screen.getByRole('button', { name: 'Delete 6 items (672 MB)?' }));
 
     await vi.waitFor(() => expect(screen.queryAllByRole('button', { name: /^Video GRMN/ })).toHaveLength(0));
@@ -116,12 +116,26 @@ describe('footage', () => {
     const rear = within(cameras).getByRole('radio', { name: 'Dash Cam Mini 2' });
     await vi.waitFor(() => expect(rear).toBeEnabled());
     await user.click(rear);
+    // Nothing happens until the switch is confirmed.
+    expect(screen.getByRole('heading', { name: 'Dash Cam 67W' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
     await screen.findByRole('heading', { name: 'Dash Cam Mini 2' }, CONNECT_TIMEOUT);
     expect(screen.getByRole('button', { name: 'Video GRMN0118.MP4' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: 'Dash Cam 67W' }));
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
     await screen.findByRole('heading', { name: 'Dash Cam 67W' }, CONNECT_TIMEOUT);
     expect(screen.queryByRole('button', { name: 'Video GRMN0118.MP4' })).not.toBeInTheDocument();
+  });
+
+  it('deletes only loop recordings older than a chosen age', async () => {
+    const user = await openDemoCamera();
+    await user.click(screen.getByRole('radio', { name: /loop recordings/i }));
+    // The demo's oldest loop recordings are two days old, so a month finds none.
+    await user.selectOptions(screen.getByRole('combobox'), 'older than 1 month');
+    expect(screen.getByRole('button', { name: 'None to delete' })).toBeDisabled();
+    await user.selectOptions(screen.getByRole('combobox'), 'all loop recordings');
+    expect(screen.getByRole('button', { name: 'Delete 6' })).toBeEnabled();
   });
 
   it('closes the viewer with Escape', async () => {

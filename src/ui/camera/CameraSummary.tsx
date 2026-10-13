@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import type { CameraNetwork } from '../../bluetooth/cameraWifi';
 import { formatBytes, storageSummary } from '../../camera/mediaLibrary';
 import { Card, ErrorCallout, Notice } from '../shared';
 import type { CameraState } from './useCamera';
@@ -7,6 +9,9 @@ export function CameraSummary({ camera, onShowLoop }: { camera: CameraState; onS
   const { info, address } = camera.connection!;
   const busy = camera.pending !== null;
   const storage = storageSummary(camera.status);
+  /** The camera tapped in the switcher, waiting for "Switch" to be confirmed. */
+  const [switchTo, setSwitchTo] = useState<CameraNetwork | null>(null);
+  const label = (network: CameraNetwork) => camera.cameras.find((each) => each.network.ssid === network.ssid)?.label;
 
   return (
     <Card
@@ -34,11 +39,31 @@ export function CameraSummary({ camera, onShowLoop }: { camera: CameraState; onS
               role="radio"
               aria-checked={current}
               disabled={busy && !current}
-              onClick={() => !current && camera.switchCamera(network)}
+              onClick={() => setSwitchTo(current ? null : network)}
             >
               {label}
             </button>
           ))}
+        </div>
+      )}
+      {switchTo && (
+        <div className="callout confirm">
+          <span>
+            Switch to {label(switchTo)}? The app leaves {info.model}'s Wi-Fi and joins {label(switchTo)}'s.
+          </span>
+          <div className="button-row">
+            <button
+              onClick={() => {
+                setSwitchTo(null);
+                void camera.switchCamera(switchTo);
+              }}
+            >
+              Switch
+            </button>
+            <button className="secondary" onClick={() => setSwitchTo(null)}>
+              Stay
+            </button>
+          </div>
         </div>
       )}
       {storage && (

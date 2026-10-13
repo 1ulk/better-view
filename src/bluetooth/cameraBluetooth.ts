@@ -9,6 +9,7 @@
  */
 import { BleClient, type BleDevice } from '@capacitor-community/bluetooth-le';
 import { isNativeApp } from '../platform/nativeApp';
+import { abortable, isCancelled, throwIfCancelled } from '../util/async';
 import type { GattAccess } from './cameraWifi';
 import { DASHCAM_SERVICE_UUIDS, GARMIN_ADVERTISED_SERVICE } from './dashcamGatt';
 
@@ -45,6 +46,38 @@ export function forgetCamera(): void {
   }
 }
 
+/**
+ * Bluetooth must be on before scanning or connecting. If it's off, Android
+ * asks the user to switch it on; declining ends here with a clear message.
+ */
+async function ensureBluetoothOn(): Promise<void> {
+  // We never use scans for location, so Android 12+ doesn't need to ask for it (see AndroidManifest.xml).
+  await BleClient.initialize({ androidNeverForLocation: true });
+  if (await BleClient.isEnabled()) return;
+  try {
+    await BleClient.requestEnable();
+  } catch {
+    // Declined below.
+  }
+  if (!(await BleClient.isEnabled())) throw new Error('Bluetooth is off. Switch it on to connect to the camera.');
+}
+
+/**
+ * Report whether Bluetooth is on now and whenever it changes. Returns a
+ * function that stops watching. Does nothing if Bluetooth can't be checked
+ * (no permission given yet).
+ */
+export async function watchBluetooth(onChange: (enabled: boolean) => void): Promise<() => void> {
+  try {
+    await BleClient.initialize({ androidNeverForLocation: true });
+    onChange(await BleClient.isEnabled());
+    await BleClient.startEnabledNotifications(onChange);
+    return () => void BleClient.stopEnabledNotifications().catch(() => undefined);
+  } catch {
+    return () => undefined;
+  }
+}
+
 /** Show the picker; Garmin cameras advertise service 0xFE1F, so only they are listed. */
 function pickCamera(): Promise<BleDevice> {
   return BleClient.requestDevice({
@@ -58,23 +91,30 @@ function pickCamera(): Promise<BleDevice> {
  * to skip the remembered camera and always show the picker.
  */
 export async function connectCameraBluetooth(
-  options: { choose?: boolean; onDisconnect?: () => void } = {},
+  options: { choose?: boolean; onDisconnect?: () => void; signal?: AbortSignal } = {},
 ): Promise<CameraBluetooth> {
-  // We never use scans for location, so Android 12+ doesn't need to ask for it (see AndroidManifest.xml).
-  await BleClient.initialize({ androidNeverForLocation: true });
+  const { signal } = options;
+  await ensureBluetoothOn();
   const onDisconnect = () => options.onDisconnect?.();
+  // Disconnecting is how a connection attempt in progress is called off.
+  const connect = (deviceId: string, timeout?: number) =>
+    abortable(BleClient.connect(deviceId, onDisconnect, timeout ? { timeout } : undefined), signal, () =>
+      void BleClient.disconnect(deviceId).catch(() => undefined),
+    );
 
   let device = options.choose ? null : rememberedCamera();
   if (device) {
     try {
-      await BleClient.connect(device.deviceId, onDisconnect, { timeout: DIRECT_CONNECT_TIMEOUT_MS });
-    } catch {
+      await connect(device.deviceId, DIRECT_CONNECT_TIMEOUT_MS);
+    } catch (error) {
+      if (isCancelled(error)) throw error;
       device = null; // out of range or forgotten by the phone; fall back to the picker
     }
   }
   if (!device) {
+    throwIfCancelled(signal);
     device = await pickCamera();
-    await BleClient.connect(device.deviceId, onDisconnect);
+    await connect(device.deviceId);
   }
 
   const { deviceId } = device;

@@ -7,6 +7,7 @@ import {
   formatDuration,
   groupByDay,
   nextInDrive,
+  olderThan,
   storageSummary,
   totalBytes,
 } from './mediaLibrary';
@@ -96,6 +97,18 @@ describe('labels and storage', () => {
   it('labels kept footage only', () => {
     expect(categoryLabel({ ...item('a', 'video'), subtype: 'incident' })).toBe('Incident');
     expect(categoryLabel({ ...item('a', 'video'), subtype: 'unsaved' })).toBeUndefined();
+  });
+
+  it('picks items older than a number of months, leaving undated ones alone', () => {
+    const now = new Date(2026, 9, 13);
+    const items = [
+      item('new', 'video', new Date(2026, 8, 20)),
+      item('edge', 'video', new Date(2026, 6, 13)),
+      item('old', 'video', new Date(2026, 6, 12)),
+      item('undated', 'video'),
+    ];
+    expect(olderThan(items, 3, now).map((each) => each.name)).toEqual(['old']);
+    expect(olderThan(items, 1, now).map((each) => each.name)).toEqual(['edge', 'old']);
   });
 
   it('flags a card under 10% free', () => {

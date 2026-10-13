@@ -12,7 +12,7 @@
  */
 import { readCameraWifi, setCameraWifi, type CameraNetwork } from '../bluetooth/cameraWifi';
 import type { CameraBluetooth } from '../bluetooth/cameraBluetooth';
-import { retry } from '../util/async';
+import { retry, throwIfCancelled } from '../util/async';
 
 export type ConnectStep = 'finding' | 'reading' | 'switching-on' | 'joining' | 'waiting' | 'connected';
 
@@ -35,6 +35,8 @@ export interface ConnectFlowDeps {
   /** How long to keep trying the footage API while the hotspot starts up. */
   footageAttempts?: number;
   footageRetryMs?: number;
+  /** Aborting stops the flow at the next step (the Cancel button). */
+  signal?: AbortSignal;
 }
 
 export interface ConnectFlowResult {
@@ -44,18 +46,27 @@ export interface ConnectFlowResult {
   bluetooth: CameraBluetooth;
 }
 
-export type JoinFlowDeps = Pick<ConnectFlowDeps, 'joinWifi' | 'openFootage' | 'onStep' | 'footageAttempts' | 'footageRetryMs'>;
+export type JoinFlowDeps = Pick<
+  ConnectFlowDeps,
+  'joinWifi' | 'openFootage' | 'onStep' | 'footageAttempts' | 'footageRetryMs' | 'signal'
+>;
+
+/** Move to `step`, unless the user has cancelled. */
+function enter(step: ConnectStep, deps: JoinFlowDeps): void {
+  throwIfCancelled(deps.signal);
+  deps.onStep(step);
+}
 
 export async function runConnectFlow(deps: ConnectFlowDeps): Promise<ConnectFlowResult> {
-  deps.onStep('finding');
+  enter('finding', deps);
   const bluetooth = await deps.connectBluetooth();
   try {
-    deps.onStep('reading');
+    enter('reading', deps);
     const wifi = await readCameraWifi(bluetooth);
     if (!wifi.network) throw new Error("The camera didn't report its Wi-Fi details");
 
     if (!wifi.wifiOn) {
-      deps.onStep('switching-on');
+      enter('switching-on', deps);
       await setCameraWifi(bluetooth, true);
     }
 
@@ -69,15 +80,16 @@ export async function runConnectFlow(deps: ConnectFlowDeps): Promise<ConnectFlow
 
 /** Join a camera's hotspot and wait until it serves footage. */
 export async function runJoinFlow(network: CameraNetwork, deps: JoinFlowDeps): Promise<void> {
-  deps.onStep('joining');
+  enter('joining', deps);
   await deps.joinWifi(network);
 
-  deps.onStep('waiting');
+  enter('waiting', deps);
   // A freshly switched-on hotspot takes a little while before it serves footage.
   await retry(() => deps.openFootage(network), {
     attempts: deps.footageAttempts ?? 15,
     delayMs: deps.footageRetryMs ?? 2000,
+    signal: deps.signal,
   });
 
-  deps.onStep('connected');
+  enter('connected', deps);
 }

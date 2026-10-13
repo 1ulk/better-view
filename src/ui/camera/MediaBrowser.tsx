@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { categoryLabel, filterMedia, formatBytes, formatDuration, groupByDay, totalBytes, type MediaFilter } from '../../camera/mediaLibrary';
+import {
+  categoryLabel,
+  filterMedia,
+  formatBytes,
+  formatDuration,
+  groupByDay,
+  olderThan,
+  totalBytes,
+  type MediaFilter,
+} from '../../camera/mediaLibrary';
 import type { CameraMediaItem } from '../../camera/virbProtocol';
 import { CameraIcon, CheckIcon, ImageIcon, PlayIcon } from '../icons';
 import { ConfirmButton } from '../shared';
@@ -19,14 +28,23 @@ const timeOfDay = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: 
 
 const countOf = (items: CameraMediaItem[]) => `${items.length} ${items.length === 1 ? 'item' : 'items'}`;
 
+/** Choices for "Delete loop recordings older than…", in months. */
+const AGE_CHOICES = [1, 2, 3, 6, 12];
+
 export function MediaBrowser({ camera }: { camera: CameraState }) {
   const [filter, setFilter] = useState<MediaFilter>('all');
   const [openId, setOpenId] = useState<string | null>(null);
   /** Ids picked for deleting; null when not in selection mode. */
   const [selected, setSelected] = useState<Set<string> | null>(null);
+  /** For the loop recordings tab: delete everything, or only clips older than this many months. */
+  const [olderThanMonths, setOlderThanMonths] = useState<number | null>(null);
   const visible = useMemo(() => filterMedia(camera.media, filter), [camera.media, filter]);
   const days = useMemo(() => groupByDay(visible), [visible]);
   const picked = useMemo(() => visible.filter((item) => selected?.has(item.id)), [visible, selected]);
+  const loopToDelete = useMemo(
+    () => (olderThanMonths === null ? visible : olderThan(visible, olderThanMonths)),
+    [visible, olderThanMonths],
+  );
   const deleting = camera.pending === 'delete';
   const { setViewing } = camera;
 
@@ -49,7 +67,8 @@ export function MediaBrowser({ camera }: { camera: CameraState }) {
   };
 
   return (
-    <div className="stack">
+    // While a clip is open the page behind it isn't drawn, so the player has the phone to itself.
+    <div className="stack" data-viewing={openId !== null || undefined}>
       <CameraSummary camera={camera} onShowLoop={() => setFilter('loop')} />
 
       <div className="segmented" role="radiogroup" aria-label="Show">
@@ -88,14 +107,34 @@ export function MediaBrowser({ camera }: { camera: CameraState }) {
             <>
               <span className="grow" />
               {filter === 'loop' && (
-                <ConfirmButton
-                  confirm={`Delete ${countOf(visible)} (${formatBytes(totalBytes(visible))})?`}
-                  busy={deleting}
-                  busyLabel="Deleting…"
-                  onConfirm={() => void deleteItems(visible)}
-                >
-                  Delete all loop recordings
-                </ConfirmButton>
+                <>
+                  <label className="inline-select">
+                    Delete
+                    <select
+                      value={olderThanMonths ?? 'all'}
+                      onChange={(event) =>
+                        setOlderThanMonths(event.target.value === 'all' ? null : Number(event.target.value))
+                      }
+                    >
+                      <option value="all">all loop recordings</option>
+                      {AGE_CHOICES.map((months) => (
+                        <option key={months} value={months}>
+                          older than {months} {months === 1 ? 'month' : 'months'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <ConfirmButton
+                    key={olderThanMonths}
+                    confirm={`Delete ${countOf(loopToDelete)} (${formatBytes(totalBytes(loopToDelete))})?`}
+                    busy={deleting}
+                    busyLabel="Deleting…"
+                    disabled={loopToDelete.length === 0}
+                    onConfirm={() => void deleteItems(loopToDelete)}
+                  >
+                    {loopToDelete.length === 0 ? 'None to delete' : `Delete ${loopToDelete.length}`}
+                  </ConfirmButton>
+                </>
               )}
               <button className="secondary" onClick={() => setSelected(new Set())}>
                 Select

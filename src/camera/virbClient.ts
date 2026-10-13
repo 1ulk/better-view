@@ -2,7 +2,7 @@
  * A typed client for the camera's VIRB JSON API, independent of how the
  * commands travel (the local proxy for a real camera, or the simulator).
  */
-import { withTimeout } from '../util/async';
+import { sleep, withTimeout } from '../util/async';
 import {
   checkResult,
   commands,
@@ -15,6 +15,8 @@ import {
   type CameraMediaItem,
   type CameraStatus,
   type VirbCommand,
+  DeleteRefusedError,
+  VirbCommandError,
 } from './virbProtocol';
 
 /** Sends one command and resolves with the camera's parsed JSON reply. */
@@ -57,13 +59,44 @@ export class VirbClient {
     return this.features();
   }
 
-  /** Delete items. The camera identifies files by path ("/DCIM/…"), not by URL. */
-  /** Deletes in batches, so "delete all loop recordings" doesn't send hundreds of paths in one request. */
-  async deleteMedia(items: CameraMediaItem[]): Promise<void> {
-    const paths = items.map((item) => new URL(item.url).pathname);
-    for (let start = 0; start < paths.length; start += DELETE_BATCH_SIZE) {
-      await this.call(commands.deleteFiles(paths.slice(start, start + DELETE_BATCH_SIZE)));
+  /**
+   * Delete items, in batches so "delete all loop recordings" doesn't send
+   * hundreds of paths at once. The camera identifies files by path ("/DCIM/…").
+   *
+   * The camera refuses to delete a file that's open, for example one still
+   * streaming to the player, and a refused batch may delete nothing. So a
+   * refused batch is retried one file at a time, after a pause that lets the
+   * camera let go of the file. Files that still won't go are reported in a
+   * DeleteRefusedError; everything else is deleted.
+   */
+  async deleteMedia(items: CameraMediaItem[], { retryDelayMs = 1500 } = {}): Promise<void> {
+    const refused: CameraMediaItem[] = [];
+    for (let start = 0; start < items.length; start += DELETE_BATCH_SIZE) {
+      const batch = items.slice(start, start + DELETE_BATCH_SIZE);
+      if (await this.tryDelete(batch)) continue;
+      // Some of the batch may have gone; only retry what's still there.
+      const remaining = await this.stillPresent(batch);
+      await sleep(retryDelayMs);
+      for (const item of remaining) {
+        if (!(await this.tryDelete([item]))) refused.push(item);
+      }
     }
+    if (refused.length > 0) throw new DeleteRefusedError(refused.map((item) => item.name));
+  }
+
+  private async tryDelete(items: CameraMediaItem[]): Promise<boolean> {
+    try {
+      await this.call(commands.deleteFiles(items.map((item) => new URL(item.url).pathname)));
+      return true;
+    } catch (error) {
+      if (error instanceof VirbCommandError) return false;
+      throw error;
+    }
+  }
+
+  private async stillPresent(items: CameraMediaItem[]): Promise<CameraMediaItem[]> {
+    const present = new Set((await this.mediaList()).map((item) => item.url));
+    return items.filter((item) => present.has(item.url));
   }
 
   async snapPicture(): Promise<void> {

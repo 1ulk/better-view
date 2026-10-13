@@ -124,11 +124,16 @@ public final class ClipDownload {
 
     /** Wait until the whole clip is here, reporting downloaded bytes about every half second. */
     public void awaitComplete(Progress progress) throws IOException, InterruptedException {
+        awaitComplete(progress, () -> false);
+    }
+
+    /** As above, giving up (with "cancelled") once `stop` says so; the download itself carries on. */
+    public void awaitComplete(Progress progress, java.util.function.BooleanSupplier stop) throws IOException, InterruptedException {
         saving = true;
         prioritize(have.firstMissing(0, length));
         synchronized (this) {
             while (!isComplete()) {
-                if (cancelled) throw new IOException("cancelled");
+                if (cancelled || stop.getAsBoolean()) throw new IOException("cancelled");
                 if (failure != null) throw failure;
                 progress.update(downloadedBytes(), length);
                 wait(500);

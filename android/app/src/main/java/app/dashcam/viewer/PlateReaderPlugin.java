@@ -22,6 +22,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import app.dashcam.viewer.clipcache.ClipDownload;
 import app.dashcam.viewer.plates.ArgbFrame;
@@ -42,7 +44,8 @@ public class PlateReaderPlugin extends Plugin {
     private static final int PICTURE_WIDTH = 360;
 
     private final ExecutorService work = Executors.newSingleThreadExecutor();
-    private volatile boolean cancelled;
+    /** The read in progress; cancelling flips its own flag, so a later read can't un-cancel it. */
+    private final AtomicReference<AtomicBoolean> current = new AtomicReference<>();
     private PlateScanner scanner;
 
     @PluginMethod
@@ -53,12 +56,14 @@ public class PlateReaderPlugin extends Plugin {
             call.reject("url and length are required");
             return;
         }
-        cancelled = false;
+        AtomicBoolean cancelled = new AtomicBoolean();
+        AtomicBoolean previous = current.getAndSet(cancelled);
+        if (previous != null) previous.set(true); // one read at a time: the newest wins
         work.execute(() -> {
             try {
                 ClipDownload clip = Clips.cache(getContext()).get(url, length);
                 if (!clip.isComplete()) {
-                    clip.awaitComplete((bytes, total) -> progress("download", (double) bytes / total));
+                    clip.awaitComplete((bytes, total) -> progress("download", (double) bytes / total), cancelled::get);
                 }
                 long started = System.currentTimeMillis();
                 List<PlateResult> plates = scanner().scan(new VideoFrames(clip.file), new PlateScanner.Progress() {
@@ -69,10 +74,10 @@ public class PlateReaderPlugin extends Plugin {
 
                     @Override
                     public boolean cancelled() {
-                        return cancelled;
+                        return cancelled.get();
                     }
                 });
-                if (cancelled) {
+                if (cancelled.get()) {
                     call.reject("Cancelled");
                     return;
                 }
@@ -84,14 +89,17 @@ public class PlateReaderPlugin extends Plugin {
                 call.resolve(result);
             } catch (Exception error) {
                 Log.w(TAG, "Plate reading failed", error);
-                call.reject(cancelled ? "Cancelled" : "Couldn't read plates: " + error.getMessage());
+                call.reject(cancelled.get() ? "Cancelled" : "Couldn't read plates: " + error.getMessage());
+            } finally {
+                current.compareAndSet(cancelled, null);
             }
         });
     }
 
     @PluginMethod
     public void cancel(PluginCall call) {
-        cancelled = true;
+        AtomicBoolean reading = current.get();
+        if (reading != null) reading.set(true);
         call.resolve();
     }
 
@@ -160,7 +168,8 @@ public class PlateReaderPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        cancelled = true;
+        AtomicBoolean reading = current.get();
+        if (reading != null) reading.set(true);
         work.shutdownNow();
     }
 }

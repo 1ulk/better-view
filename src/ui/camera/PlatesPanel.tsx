@@ -9,7 +9,15 @@ import { CLEAR_READING, forgetPlates, loadPlates, savePlates, type ClipPlates, t
 import type { CameraMediaItem } from '../../camera/virbProtocol';
 import type { PlateProgress } from '../../platform/plateReader';
 import { isCancelled } from '../../util/async';
-import { ErrorCallout } from '../shared';
+import { ErrorCallout, Notice } from '../shared';
+
+/**
+ * DVLA's official "Check if a vehicle is taxed and has an MOT" (it also shows
+ * the make and colour, handy for confirming a best guess). It can't be
+ * pre-filled from a link, so the plate is copied for pasting. The app sends
+ * nothing: the check happens in the browser, only when tapped.
+ */
+export const VEHICLE_CHECK_URL = 'https://vehicleenquiry.service.gov.uk/';
 
 export type ReadPlates = (
   item: CameraMediaItem,
@@ -28,7 +36,14 @@ export function PlatesPanel({ item, read, onShow }: PlatesPanelProps) {
   const [results, setResults] = useState<ClipPlates | undefined>(() => loadPlates(item));
   const [progress, setProgress] = useState<PlateProgress | null>(null);
   const [error, setError] = useState<Error | null>(null);
+  /** The plate just copied for the GOV.UK checker, to say so (or to say to type it if copying failed). */
+  const [copied, setCopied] = useState<{ plate: string; ok: boolean } | null>(null);
   const reading = useRef<AbortController | null>(null);
+
+  const copyForCheck = (plate: PlateFound) => {
+    const done = (ok: boolean) => setCopied({ plate: plate.text, ok });
+    navigator.clipboard?.writeText(plate.text).then(() => done(true), () => done(false)) ?? done(false);
+  };
 
   // Stop reading if the viewer moves on.
   useEffect(() => () => reading.current?.abort(), []);
@@ -75,10 +90,19 @@ export function PlatesPanel({ item, read, onShow }: PlatesPanelProps) {
             <ul className="plate-list">
               {results.plates.map((plate) => (
                 <li key={`${plate.text}@${plate.firstSeen}`}>
-                  <PlateRow plate={plate} onShow={onShow} />
+                  <PlateRow plate={plate} onShow={onShow} onCheck={copyForCheck} />
                 </li>
               ))}
             </ul>
+          )}
+          {copied && (
+            <Notice
+              message={
+                copied.ok
+                  ? `${copied.plate} copied. Paste it into the GOV.UK checker that's opening.`
+                  : `Type ${copied.plate} into the GOV.UK checker that's opening.`
+              }
+            />
           )}
           <p className="muted small">
             Read on this phone and kept with this clip only.{' '}
@@ -100,7 +124,13 @@ export function PlatesPanel({ item, read, onShow }: PlatesPanelProps) {
   );
 }
 
-function PlateRow({ plate, onShow }: { plate: PlateFound; onShow(seconds: number): void }) {
+interface PlateRowProps {
+  plate: PlateFound;
+  onShow(seconds: number): void;
+  onCheck(plate: PlateFound): void;
+}
+
+function PlateRow({ plate, onShow, onCheck }: PlateRowProps) {
   const clear = plate.confidence >= CLEAR_READING;
   const details = [
     plate.colour && `${plate.colour} car`,
@@ -108,13 +138,27 @@ function PlateRow({ plate, onShow }: { plate: PlateFound; onShow(seconds: number
     `at ${formatDuration(plate.bestTime)}`,
   ].filter(Boolean);
   return (
-    <button className="plate" onClick={() => onShow(plate.bestTime)} aria-label={`${plate.display}, show in the video`}>
-      <img src={plate.picture} alt="" />
-      <span className="plate-text">
-        <strong className={clear ? undefined : 'unclear'}>{plate.display}</strong>
-        {!clear && <span className="media-badge">best guess</span>}
-        <span className="muted small">{details.join(' · ')}</span>
-      </span>
-    </button>
+    <div className="plate">
+      <button className="plate-main" onClick={() => onShow(plate.bestTime)} aria-label={`${plate.display}, show in the video`}>
+        <img src={plate.picture} alt="" />
+        <span className="plate-text">
+          <strong className={clear ? undefined : 'unclear'}>{plate.display}</strong>
+          {!clear && <span className="media-badge">best guess</span>}
+          <span className="muted small">{details.join(' · ')}</span>
+        </span>
+      </button>
+      {plate.region === 'United Kingdom' && (
+        <a
+          className="button secondary small-button"
+          href={VEHICLE_CHECK_URL}
+          target="_blank"
+          rel="noreferrer"
+          title="Opens DVLA's checker in your browser, with the plate copied to paste in"
+          onClick={() => onCheck(plate)}
+        >
+          Tax &amp; MOT
+        </a>
+      )}
+    </div>
   );
 }

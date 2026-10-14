@@ -9,6 +9,9 @@ Plates are personal data about other people, so the feature is deliberately narr
 - **On the phone only.** The models ship inside the app, the clip is read from the phone's own copy, and nothing is sent anywhere. It works with no internet.
 - **One clip at a time, on request.** There's no scanning of all footage and no searchable list of every plate you've passed.
 - **Kept with the clip.** Results are stored on the phone against that clip only, and are deleted with it, or straight away with "Remove plates".
+- **Tax & MOT, only when you ask.** For a British plate, "Tax & MOT" copies it and opens DVLA's official checker ([vehicleenquiry.service.gov.uk](https://vehicleenquiry.service.gov.uk/)) in your browser, to paste in. The checker also shows the car's make and colour, a good way to confirm a best guess. The app itself sends nothing; the checker can't be pre-filled from a link, hence the copy.
+
+  DVLA also has a Vehicle Enquiry API that could show this in the app, but it needs each user's own key and isn't taking new registrations at the moment.
 
 ## How it works
 

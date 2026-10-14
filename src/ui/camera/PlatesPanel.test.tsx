@@ -62,6 +62,18 @@ describe('PlatesPanel', () => {
     expect(onShow).toHaveBeenCalledWith(14.7);
   });
 
+  it('offers the official tax and MOT check for British plates, copying the plate to paste in', async () => {
+    const user = userEvent.setup(); // also gives the page a working clipboard
+    render(<PlatesPanel item={clip} read={async () => [clearPlate, { ...clearPlate, text: 'B123ABC', display: 'B123ABC', region: 'Germany', firstSeen: 3 }]} onShow={() => undefined} />);
+    await user.click(screen.getByRole('button', { name: 'Read plates' }));
+    const checks = await screen.findAllByRole('link', { name: 'Tax & MOT' });
+    expect(checks).toHaveLength(1); // the German plate isn't on the DVLA's register
+    expect(checks[0]).toHaveAttribute('href', 'https://vehicleenquiry.service.gov.uk/');
+    await user.click(checks[0]!);
+    expect(await navigator.clipboard.readText()).toBe('AB12CDE');
+    expect(await screen.findByText(/AB12CDE copied/)).toBeInTheDocument();
+  });
+
   it('shows plates read before, and removes them on request', async () => {
     const user = userEvent.setup();
     const first = render(<PlatesPanel item={clip} read={async () => [clearPlate]} onShow={() => undefined} />);

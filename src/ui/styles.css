@@ -702,18 +702,27 @@ button.danger:hover:not(:disabled) {
 .plate {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 6px;
-  text-align: left;
+  gap: 8px;
+  padding-right: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
   background: var(--surface-raised);
-  color: var(--text);
-  border-color: var(--border);
 }
 
-.plate:hover:not(:disabled) {
+.plate-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px;
+  text-align: left;
+  background: none;
+  color: var(--text);
+}
+
+.plate-main:hover:not(:disabled) {
   background: var(--accent-soft);
-  border-color: var(--accent);
 }
 
 .plate img {

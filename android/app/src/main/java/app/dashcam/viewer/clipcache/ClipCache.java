@@ -96,6 +96,18 @@ public final class ClipCache {
         return doneMarker(file).exists() && file.length() >= length;
     }
 
+    /**
+     * The camera's Wi-Fi has gone: fail every unfinished download at once,
+     * so nothing waits on retries that can't succeed. Finished clips stay.
+     */
+    public synchronized void cameraGone() {
+        for (ClipDownload download : new ArrayList<>(downloads.values())) {
+            if (download.isComplete()) continue;
+            download.fail("the camera's Wi-Fi went off before the whole clip arrived");
+            forget(download.url);
+        }
+    }
+
     /** Stop downloading this clip and delete what we have (before deleting it on the camera). */
     public synchronized void forget(String url) {
         ClipDownload download = downloads.remove(url);

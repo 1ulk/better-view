@@ -126,6 +126,8 @@ public class CameraWifiPlugin extends Plugin {
                 if (network.equals(cameraNetwork)) {
                     connectivity.bindProcessToNetwork(null);
                     cameraNetwork = null;
+                    // Downloads from the camera can't finish now; stop them rather than let them retry.
+                    Clips.cache(getContext()).cameraGone();
                     notifyListeners("lost", new JSObject());
                 }
             }

@@ -107,8 +107,8 @@ public final class ClipDownload {
         long deadline = System.currentTimeMillis() + timeoutMs;
         synchronized (this) {
             while (have.availableFrom(position) <= position) {
-                if (cancelled) throw new IOException("cancelled");
                 if (failure != null) throw failure;
+                if (cancelled) throw new IOException("cancelled");
                 long remaining = deadline - System.currentTimeMillis();
                 if (remaining <= 0) throw new IOException("timed out waiting for the camera");
                 wait(remaining);
@@ -133,8 +133,9 @@ public final class ClipDownload {
         prioritize(have.firstMissing(0, length));
         synchronized (this) {
             while (!isComplete()) {
-                if (cancelled || stop.getAsBoolean()) throw new IOException("cancelled");
+                // A failure says why (e.g. the camera went); check it before plain cancellation.
                 if (failure != null) throw failure;
+                if (cancelled || stop.getAsBoolean()) throw new IOException("cancelled");
                 progress.update(downloadedBytes(), length);
                 wait(500);
             }
@@ -144,6 +145,15 @@ public final class ClipDownload {
 
     public interface Progress {
         void update(long bytes, long total);
+    }
+
+    /** Give up for good (e.g. the camera has gone): everyone waiting gets `reason`. */
+    void fail(String reason) {
+        failure = new IOException(reason);
+        synchronized (this) {
+            notifyAll();
+        }
+        if (worker != null) worker.interrupt();
     }
 
     /** Stop downloading and close the cache file (the camera then lets go of the clip too). */
@@ -164,7 +174,7 @@ public final class ClipDownload {
 
     private void run() {
         int failures = 0;
-        while (!cancelled) {
+        while (!cancelled && failure == null) {
             long from = have.firstMissing(priority, length);
             if (from >= length) from = have.firstMissing(0, length);
             if (from >= length) break;
@@ -173,7 +183,7 @@ public final class ClipDownload {
                 stream(from, to);
                 failures = 0;
             } catch (IOException error) {
-                if (cancelled) return;
+                if (cancelled || failure != null) return;
                 Log.w(TAG, name() + ": fetching " + from + "-" + to + " failed: " + error.getMessage());
                 if (++failures >= MAX_FAILURES) {
                     failure = error;
@@ -208,7 +218,7 @@ public final class ClipDownload {
             Log.i(TAG, name() + ": camera answered in " + (System.currentTimeMillis() - started) + " ms");
             byte[] buffer = new byte[BUFFER_BYTES];
             long position = from;
-            while (position < to && !cancelled) {
+            while (position < to && !cancelled && failure == null) {
                 int read = in.read(buffer, 0, (int) Math.min(buffer.length, to - position));
                 if (read == -1) throw new IOException("the camera ended the clip early");
                 synchronized (store) {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CameraNetwork } from '../../bluetooth/cameraWifi';
 import { formatBytes, storageSummary } from '../../camera/mediaLibrary';
+import { isNativeApp } from '../../platform/nativeApp';
 import { Card, ErrorCallout, Notice } from '../shared';
 import type { CameraState } from './useCamera';
 
@@ -109,7 +110,20 @@ function OfflineSummary({ camera }: { camera: CameraState }) {
   const { info, offline } = camera.connection!;
   const onPhone = camera.media.filter((item) => item.onPhone).length;
   return (
-    <Card title={info.model} description={`Offline · the camera's list as of ${savedTime.format(offline!.savedAt)}`}>
+    <Card
+      title={info.model}
+      description={`Offline · the camera's list as of ${savedTime.format(offline!.savedAt)}`}
+      actions={
+        isNativeApp() && (
+          <button onClick={camera.reconnect} disabled={camera.pending !== null}>
+            Reconnect
+          </button>
+        )
+      }
+    >
+      {offline!.wifiOff && (
+        <Notice tone="warn" message="The camera's Wi-Fi switched off, so this is what's on the phone. Reconnect to see everything." />
+      )}
       <Notice
         message={
           onPhone > 0

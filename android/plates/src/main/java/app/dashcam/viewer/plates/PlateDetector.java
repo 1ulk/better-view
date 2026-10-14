@@ -24,6 +24,9 @@ final class PlateDetector implements AutoCloseable {
     private final OrtSession session;
     private final String input;
     private final int size;
+    /** Time spent turning frames into the model's input, and running the model (for the log). */
+    long preparingNanos;
+    long inferringNanos;
 
     PlateDetector(OrtEnvironment environment, byte[] model, OrtSession.SessionOptions options) throws OrtException {
         this.environment = environment;
@@ -34,11 +37,15 @@ final class PlateDetector implements AutoCloseable {
     }
 
     List<Box> detect(Frame frame) throws OrtException {
+        long started = System.nanoTime();
         ImageOps.Letterbox letterbox = ImageOps.letterbox(frame.width(), frame.height(), size);
         float[] pixels = ImageOps.letterboxTensor(frame, size, letterbox);
         long[] shape = {1, 3, size, size};
+        long prepared = System.nanoTime();
+        preparingNanos += prepared - started;
         try (OnnxTensor image = OnnxTensor.createTensor(environment, FloatBuffer.wrap(pixels), shape);
                 OrtSession.Result result = session.run(Collections.singletonMap(input, image))) {
+            inferringNanos += System.nanoTime() - prepared;
             float[][] rows = (float[][]) result.get(0).getValue();
             List<Box> plates = new ArrayList<>();
             for (float[] row : rows) {

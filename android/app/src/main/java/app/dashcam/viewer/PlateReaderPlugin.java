@@ -47,6 +47,8 @@ public class PlateReaderPlugin extends Plugin {
     /** The read in progress; cancelling flips its own flag, so a later read can't un-cancel it. */
     private final AtomicReference<AtomicBoolean> current = new AtomicReference<>();
     private PlateScanner scanner;
+    /** Which maths library the models run on, for the log. */
+    private String accelerator = "default CPU";
 
     @PluginMethod
     public void read(PluginCall call) {
@@ -81,7 +83,8 @@ public class PlateReaderPlugin extends Plugin {
                     call.reject("Cancelled");
                     return;
                 }
-                Log.i(TAG, "Read " + plates.size() + " plates in " + (System.currentTimeMillis() - started) + " ms");
+                Log.i(TAG, "Read " + plates.size() + " plates in " + (System.currentTimeMillis() - started) + " ms; "
+                        + scanner().lastRun() + " on " + accelerator);
                 JSArray found = new JSArray();
                 for (PlateResult plate : plates) found.put(describe(plate));
                 JSObject result = new JSObject();
@@ -110,8 +113,9 @@ public class PlateReaderPlugin extends Plugin {
             options.setIntraOpNumThreads(Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors())));
             try {
                 options.addXnnpack(Collections.emptyMap()); // faster on ARM where available
-            } catch (Exception unavailable) {
-                Log.i(TAG, "XNNPACK unavailable, using the default CPU code");
+                accelerator = "XNNPACK";
+            } catch (Throwable unavailable) {
+                accelerator = "default CPU (XNNPACK unavailable: " + unavailable.getMessage() + ")";
             }
             scanner = PlateScanner.withModels(OrtEnvironment.getEnvironment(), asset("plates/plate-detector.onnx"),
                     asset("plates/plate-reader.onnx"), options);

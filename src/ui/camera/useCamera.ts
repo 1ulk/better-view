@@ -31,7 +31,11 @@ export interface CameraConnection {
    * Browsing what's on this phone with no camera: the last list seen and the
    * clips cached here. `savedAt` is when that list was read from the camera.
    */
-  offline?: { savedAt: Date };
+  offline?: {
+    savedAt: Date;
+    /** Set when the camera's Wi-Fi went off mid-session, rather than offline browsing chosen from the start. */
+    wifiOff?: boolean;
+  };
   /** The hotspot we joined, when the app joined it. */
   network?: CameraNetwork;
 }
@@ -301,13 +305,25 @@ export function useCamera() {
   // In the app, notice when the camera's hotspot goes away anyway.
   useEffect(() => {
     if (!isNativeApp()) return;
+    // Carry on offline rather than dropping everything: clips on the phone still play, and plates can still be read.
     const listener = CameraWifi.addListener('lost', () => {
-      setConnection(null);
       setStep(null);
-      action.setError(new Error("The camera's Wi-Fi switched off. Tap Connect to wake it up again."));
+      setStatus(undefined);
+      setConnection((current) =>
+        current && !current.isDemo && !current.offline
+          ? { ...current, client: offlineClient, offline: { savedAt: new Date(), wifiOff: true } }
+          : current,
+      );
     });
     return () => void listener.then((handle) => handle.remove());
-  }, [action.setError]);
+  }, []);
+
+  /** From the offline view: find the camera again and join its Wi-Fi. */
+  const reconnect = useCallback(() => {
+    setConnection(null);
+    setMedia([]);
+    void connectWithBluetooth();
+  }, [connectWithBluetooth]);
 
   return {
     connection,
@@ -329,6 +345,7 @@ export function useCamera() {
     connectDemo,
     connectWithBluetooth,
     browseOffline,
+    reconnect,
     switchCamera,
     quickAction,
     cancelConnecting,

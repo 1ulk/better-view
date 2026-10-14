@@ -181,6 +181,27 @@ public class ClipServerTest {
     }
 
     @Test
+    public void stopsWaitingAtOnceWhenTheCameraGoes() throws Exception {
+        ClipDownload download = cache.get(cameraUrl("GRMN0010.MP4"), LENGTH);
+        download.prioritize(0);
+        Thread goes = new Thread(() -> {
+            sleep(30);
+            cache.cameraGone();
+        });
+        goes.start();
+        long started = System.currentTimeMillis();
+        try {
+            download.awaitComplete((bytes, total) -> {});
+            org.junit.Assert.fail("should have failed");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("Wi-Fi went off"));
+        }
+        assertTrue(System.currentTimeMillis() - started < 2000);
+        goes.join(); // the half-downloaded copy is deleted as the camera goes
+        assertFalse(download.file.exists());
+    }
+
+    @Test
     public void forgettingAClipDeletesItsCopy() throws Exception {
         String url = clipUrl("GRMN0006.MP4");
         fetch(url, null);

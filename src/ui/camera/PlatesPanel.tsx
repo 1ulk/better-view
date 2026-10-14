@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatDuration } from '../../camera/mediaLibrary';
 import { CLEAR_READING, forgetPlates, loadPlates, savePlates, type ClipPlates, type PlateFound } from '../../camera/plateStore';
 import type { CameraMediaItem } from '../../camera/virbProtocol';
+import { copyText } from '../../platform/clipboard';
 import type { PlateProgress } from '../../platform/plateReader';
 import { isCancelled } from '../../util/async';
 import { ErrorCallout, Notice } from '../shared';
@@ -40,10 +41,7 @@ export function PlatesPanel({ item, read, onShow }: PlatesPanelProps) {
   const [copied, setCopied] = useState<{ plate: string; ok: boolean } | null>(null);
   const reading = useRef<AbortController | null>(null);
 
-  const copyForCheck = (plate: PlateFound) => {
-    const done = (ok: boolean) => setCopied({ plate: plate.text, ok });
-    navigator.clipboard?.writeText(plate.text).then(() => done(true), () => done(false)) ?? done(false);
-  };
+  const copyForCheck = (plate: PlateFound) => void copyText(plate.text).then((ok) => setCopied({ plate: plate.text, ok }));
 
   // Stop reading if the viewer moves on.
   useEffect(() => () => reading.current?.abort(), []);

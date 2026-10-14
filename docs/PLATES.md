@@ -27,7 +27,7 @@ Readings under 60% confidence are shown as a "best guess", with the picture so y
 
 | File | Model | Licence |
 | --- | --- | --- |
-| `assets/plates/plate-detector.onnx` | [open-image-models](https://github.com/ankandrew/open-image-models) `yolo-v9-t-640-license-plates-end2end` | MIT |
+| `assets/plates/plate-detector.onnx` | [open-image-models](https://github.com/ankandrew/open-image-models) `yolo-v9-t-384-license-plates-end2end` | MIT |
 | `assets/plates/plate-reader.onnx` | [fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr) `cct-s-v2-global` | MIT |
 
 Both run with [ONNX Runtime](https://onnxruntime.ai) (MIT). See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

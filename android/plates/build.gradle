@@ -20,6 +20,7 @@ test {
     systemProperty 'plates.models', file('../app/src/main/assets/plates').absolutePath
     // Real clips for the local-only sample tests (never committed: they show other people's plates).
     systemProperty 'plates.samples', file('../../samples').absolutePath
+    if (project.hasProperty('platesDetector')) systemProperty 'plates.detector', project.property('platesDetector')
     testLogging {
         events 'failed'
         showStandardStreams = true

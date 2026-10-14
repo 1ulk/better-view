@@ -14,7 +14,8 @@ final class Models {
     static PlateScanner scanner() throws Exception {
         File folder = new File(System.getProperty("plates.models"));
         return PlateScanner.withModels(OrtEnvironment.getEnvironment(),
-                Files.readAllBytes(new File(folder, "plate-detector.onnx").toPath()),
+                // -Dplates.detector=<path> tries another detector (for comparing model sizes).
+                Files.readAllBytes(new File(System.getProperty("plates.detector", new File(folder, "plate-detector.onnx").getPath())).toPath()),
                 Files.readAllBytes(new File(folder, "plate-reader.onnx").toPath()),
                 new OrtSession.SessionOptions());
     }

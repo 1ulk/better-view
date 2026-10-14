@@ -100,11 +100,15 @@ final class VideoFrames implements PlateScanner.FrameSource {
         throw new IOException("no video in " + file.getName());
     }
 
-    /** A decoded frame read in place from the decoder's YUV 4:2:0 planes (BT.601, video range). */
+    /**
+     * A decoded frame from the decoder's YUV 4:2:0 planes (BT.601, video
+     * range). The planes are copied into arrays once (a few milliseconds):
+     * reading the decoder's buffers a pixel at a time was a third of the scan.
+     */
     private static final class YuvFrame implements Frame {
-        private final ByteBuffer y;
-        private final ByteBuffer u;
-        private final ByteBuffer v;
+        private final byte[] y;
+        private final byte[] u;
+        private final byte[] v;
         private final int yRow;
         private final int uvRow;
         private final int uvPixel;
@@ -113,14 +117,22 @@ final class VideoFrames implements PlateScanner.FrameSource {
 
         YuvFrame(Image image, int width, int height) {
             Image.Plane[] planes = image.getPlanes();
-            this.y = planes[0].getBuffer();
-            this.u = planes[1].getBuffer();
-            this.v = planes[2].getBuffer();
+            this.y = copy(planes[0].getBuffer());
+            this.u = copy(planes[1].getBuffer());
+            this.v = copy(planes[2].getBuffer());
             this.yRow = planes[0].getRowStride();
             this.uvRow = planes[1].getRowStride();
             this.uvPixel = planes[1].getPixelStride();
             this.width = Math.min(width, image.getWidth());
             this.height = Math.min(height, image.getHeight());
+        }
+
+        private static byte[] copy(ByteBuffer plane) {
+            ByteBuffer source = plane.duplicate();
+            source.rewind();
+            byte[] bytes = new byte[source.remaining()];
+            source.get(bytes);
+            return bytes;
         }
 
         @Override
@@ -135,10 +147,10 @@ final class VideoFrames implements PlateScanner.FrameSource {
 
         @Override
         public int rgb(int x, int row) {
-            int luma = 1192 * Math.max(0, (y.get(row * yRow + x) & 0xFF) - 16);
+            int luma = 1192 * Math.max(0, (y[row * yRow + x] & 0xFF) - 16);
             int chroma = (row >> 1) * uvRow + (x >> 1) * uvPixel;
-            int cb = (u.get(chroma) & 0xFF) - 128;
-            int cr = (v.get(chroma) & 0xFF) - 128;
+            int cb = (u[chroma] & 0xFF) - 128;
+            int cr = (v[chroma] & 0xFF) - 128;
             int r = clamp((luma + 1634 * cr) >> 10);
             int g = clamp((luma - 833 * cr - 400 * cb) >> 10);
             int b = clamp((luma + 2066 * cb) >> 10);

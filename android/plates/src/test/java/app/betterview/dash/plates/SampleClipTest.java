@@ -21,7 +21,7 @@ public class SampleClipTest {
     private static File[] frames(String clip) {
         File folder = new File(System.getProperty("plates.samples"), "frames/" + clip);
         File[] files = folder.listFiles((dir, name) -> name.endsWith(".jpg"));
-        assumeTrue("no local sample frames; skipping privacy-sensitive sample test, files != null && files.length > 0);
+        assumeTrue("no local sample frames; skipping privacy-sensitive sample test", files != null && files.length > 0);
         Arrays.sort(files);
         return files;
     }

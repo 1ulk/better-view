@@ -30,7 +30,7 @@ const MEMBER_INFO_HEADER_LENGTH = 2;
 export interface CameraNetwork {
   ssid: string;
   password: string;
-  /** e.g. "02:00:00:00:00:01" */
+  /** e.g. "02:00:00:00:00:01" (a synthetic, locally administered address) */
   mac: string;
 }
 

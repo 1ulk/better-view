@@ -12,6 +12,7 @@ import java.io.IOException;
 import org.json.JSONObject;
 
 import app.betterview.dash.clipcache.ClipDownload;
+import app.betterview.dash.clipcache.ClipServer;
 
 /**
  * Plays clips through a cache on the phone (see clipcache/ClipServer): the
@@ -23,8 +24,10 @@ public class ClipCachePlugin extends Plugin {
     @PluginMethod
     public void server(PluginCall call) {
         try {
+            ClipServer server = Clips.server(getContext());
             JSObject result = new JSObject();
-            result.put("port", Clips.server(getContext()).port());
+            result.put("port", server.port());
+            result.put("token", server.token());
             call.resolve(result);
         } catch (IOException error) {
             call.reject("Couldn't start the clip player: " + error.getMessage());

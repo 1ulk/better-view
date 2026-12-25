@@ -106,7 +106,7 @@ describe('cancelling', () => {
 
 describe('runJoinFlow', () => {
   it('joins a linked camera it already knows the Wi-Fi details of', async () => {
-    const linked = { ssid: 'DC67W-00002', password: 'secret', mac: '00:00:00:00:00:01' };
+    const linked = { ssid: 'DC67W-00002', password: 'TESTpass02', mac: '00:00:00:00:00:01' };
     const steps: ConnectStep[] = [];
     const joinWifi = vi.fn(async () => undefined);
     const openFootage = vi.fn(async () => undefined);
@@ -122,7 +122,7 @@ describe('runJoinFlow', () => {
       throw new Error("Couldn't find the camera's Wi-Fi");
     };
     await expect(
-      runJoinFlow({ ssid: 'DC67W-00002', password: 'secret', mac: '' }, { joinWifi, openFootage, onStep: () => undefined }),
+      runJoinFlow({ ssid: 'DC67W-00002', password: 'TESTpass02', mac: '' }, { joinWifi, openFootage, onStep: () => undefined }),
     ).rejects.toThrow("Couldn't find");
     expect(openFootage).not.toHaveBeenCalled();
   });

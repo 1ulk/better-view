@@ -15,7 +15,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { CameraMediaItem } from '../../camera/virbProtocol';
-import { canCache, clipProgress, clipServerPort, playbackUrl, prefetchClip } from '../../platform/clipCache';
+import { canCache, clipProgress, clipServerInfo, playbackUrl, prefetchClip, type ClipServerInfo } from '../../platform/clipCache';
 import { isNativeApp } from '../../platform/nativeApp';
 
 export type PlaybackQuality = 'preview' | 'full';
@@ -35,14 +35,14 @@ const PROGRESS_POLL_MS = 1000;
 export function usePlayback(item: CameraMediaItem, isDemo: boolean, video: RefObject<HTMLVideoElement | null>): Playback {
   const cached = !isDemo && canCache(item);
   const [quality, setQuality] = useState<PlaybackQuality>(cached && item.previewUrl && !item.onPhone ? 'preview' : 'full');
-  const [port, setPort] = useState<number | undefined | 'starting'>(isNativeApp() ? 'starting' : undefined);
+  const [server, setServer] = useState<ClipServerInfo | undefined | 'starting'>(isNativeApp() ? 'starting' : undefined);
   const [fullFraction, setFullFraction] = useState<number>();
   /** Where to carry on from after switching to the full-quality file. */
   const resume = useRef<{ time: number; playing: boolean } | null>(null);
 
   useEffect(() => {
     let current = true;
-    void clipServerPort().then((resolved) => current && setPort(resolved));
+    void clipServerInfo().then((resolved) => current && setServer(resolved));
     return () => {
       current = false;
     };
@@ -91,7 +91,7 @@ export function usePlayback(item: CameraMediaItem, isDemo: boolean, video: RefOb
     return true;
   }, [quality, switchToFull]);
 
-  if (port === 'starting') return { quality, onError };
-  const src = quality === 'preview' ? item.previewUrl : cached ? playbackUrl(item, port) : item.url;
+  if (server === 'starting') return { quality, onError };
+  const src = quality === 'preview' ? item.previewUrl : cached ? playbackUrl(item, server) : item.url;
   return { src, quality, fullFraction: quality === 'preview' ? fullFraction : undefined, onError };
 }

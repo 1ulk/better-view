@@ -69,7 +69,7 @@ Positions repeat for 1–3 s between fixes. The track's `stco`/`stsz` give each 
 
 **Rejected joins:** right after an earlier session, the camera can refuse association (`assoc_reject_status 56`, four times in a row) until the old connection times out; a retry ~20 s later succeeded [observed]. The app retries once.
 
-**VPNs:** with a VPN active (a VPN was active), `bindProcessToNetwork` still succeeds but app traffic to `192.168.0.1` can leave over mobile data and time out. The app warns about a running VPN before connecting.
+**VPNs:** with a VPN active, `bindProcessToNetwork` still succeeds but app traffic to `192.168.0.1` can leave over mobile data and time out. The app warns about a running VPN before connecting.
 
 **Multi-camera set-ups:** each camera has its own hotspot. The app reads every linked camera's details from network member info (`3152`) and can switch between them directly; a camera whose hotspot is off has to be woken over Bluetooth first. Cameras are labelled by model once the app has connected to them, with the Wi-Fi name's number added when two share a model.
 

@@ -6,10 +6,14 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.InetAddress;
+import java.net.MalformedURLException;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -24,17 +28,22 @@ import android.util.Log;
  * player out of the ClipCache, answering byte-range requests as the bytes
  * arrive from the camera.
  *
- * Request: GET /clip?url=<camera URL>&length=<real size>[&type=<MIME>]
+ * Request: GET /clip?url=<camera URL>&length=<real size>&token=<per-process secret>[&type=<MIME>]
+ * The token and the WebView's exact origin are both required. This stops other
+ * websites and local processes from using the app as an unauthenticated proxy.
  */
 public final class ClipServer implements Closeable {
 
     /** How long a player request may wait for bytes before giving up. */
     private static final long READ_TIMEOUT_MS = 60_000;
     private static final String TAG = "ClipCache";
+    private static final String APP_ORIGIN = "http://localhost";
+    private static final Pattern MIME = Pattern.compile("[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+");
     private static final Pattern RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
 
     private final ClipCache cache;
     private final ServerSocket server;
+    private final String token = newToken();
     private final ExecutorService connections = Executors.newCachedThreadPool(runnable -> {
         Thread thread = new Thread(runnable, "ClipServer");
         thread.setDaemon(true);
@@ -52,6 +61,32 @@ public final class ClipServer implements Closeable {
 
     public int port() {
         return server.getLocalPort();
+    }
+
+    public String token() {
+        return token;
+    }
+
+    private static String newToken() {
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        StringBuilder hex = new StringBuilder(64);
+        for (byte value : bytes) hex.append(String.format(java.util.Locale.ROOT, "%02x", value));
+        return hex.toString();
+    }
+
+    private boolean isAuthorized(String candidate) {
+        return candidate != null && MessageDigest.isEqual(
+                token.getBytes(StandardCharsets.UTF_8), candidate.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static boolean isHttpUrl(String value) {
+        try {
+            String protocol = new URL(value).getProtocol();
+            return protocol.equals("http") || protocol.equals("https");
+        } catch (MalformedURLException invalid) {
+            return false;
+        }
     }
 
     @Override
@@ -74,31 +109,65 @@ public final class ClipServer implements Closeable {
     private void serve(Socket socket) {
         try (Socket client = socket;
                 OutputStream out = client.getOutputStream()) {
+            client.setSoTimeout(10_000);
             BufferedReader in = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.ISO_8859_1));
             String requestLine = in.readLine();
             if (requestLine == null) return;
+            String[] parts = requestLine.split(" ");
+            if (parts.length < 2 || !parts[1].startsWith("/clip?")) {
+                respond(out, "404 Not Found", "text/plain", 0, null);
+                return;
+            }
+
+            Map<String, String> query;
+            try {
+                query = parseQuery(parts[1].substring("/clip?".length()));
+            } catch (IllegalArgumentException badEncoding) {
+                respond(out, "400 Bad Request", "text/plain", 0, null);
+                return;
+            }
+            // Authenticate before reading headers, so unwanted clients cannot hold a thread open.
+            if (!isAuthorized(query.get("token"))) {
+                respond(out, "401 Unauthorized", "text/plain", 0, null);
+                return;
+            }
+
             Map<String, String> headers = new HashMap<>();
-            for (String line = in.readLine(); line != null && !line.isEmpty(); line = in.readLine()) {
+            for (int count = 0; ; count++) {
+                if (count > 50) {
+                    respond(out, "431 Request Header Fields Too Large", "text/plain", 0, null);
+                    return;
+                }
+                String line = in.readLine();
+                if (line == null) return;
+                if (line.isEmpty()) break;
+                if (line.length() > 8192) {
+                    respond(out, "431 Request Header Fields Too Large", "text/plain", 0, null);
+                    return;
+                }
                 int colon = line.indexOf(':');
                 if (colon > 0) headers.put(line.substring(0, colon).trim().toLowerCase(), line.substring(colon + 1).trim());
             }
-
-            String[] parts = requestLine.split(" ");
+            String origin = headers.get("origin");
+            if (origin != null && !APP_ORIGIN.equals(origin)) {
+                respond(out, "403 Forbidden", "text/plain", 0, null);
+                return;
+            }
             if (parts[0].equals("OPTIONS")) {
                 // The WebView's pre-flight check before a fetch with a Range header.
                 respond(out, "204 No Content", "text/plain", 0,
                         "Access-Control-Allow-Headers: Range\r\nAccess-Control-Allow-Methods: GET, HEAD");
                 return;
             }
-            if (parts.length < 2 || !parts[1].startsWith("/clip?")) {
-                respond(out, "404 Not Found", "text/plain", 0, null);
+            if (!parts[0].equals("GET") && !parts[0].equals("HEAD")) {
+                respond(out, "405 Method Not Allowed", "text/plain", 0, "Allow: GET, HEAD, OPTIONS");
                 return;
             }
-            Map<String, String> query = parseQuery(parts[1].substring("/clip?".length()));
+
             String url = query.get("url");
             long length = parseLong(query.get("length"), -1);
             String type = query.containsKey("type") ? query.get("type") : "video/mp4";
-            if (url == null || length <= 0) {
+            if (url == null || length <= 0 || !MIME.matcher(type).matches() || !isHttpUrl(url)) {
                 respond(out, "400 Bad Request", "text/plain", 0, null);
                 return;
             }
@@ -157,7 +226,8 @@ public final class ClipServer implements Closeable {
                 .append("Content-Type: ").append(type).append("\r\n")
                 .append("Content-Length: ").append(length).append("\r\n")
                 .append("Accept-Ranges: bytes\r\n")
-                .append("Access-Control-Allow-Origin: *\r\n")
+                .append("Access-Control-Allow-Origin: ").append(APP_ORIGIN).append("\r\n")
+                .append("Vary: Origin\r\n")
                 .append("Connection: close\r\n");
         if (extraHeader != null) head.append(extraHeader).append("\r\n");
         head.append("\r\n");

@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { bytesSource, readGpsTrack, type GpsPoint } from '../../camera/clipGps';
 import { demoGpsTrack } from '../../camera/simulatedCamera';
 import type { CameraMediaItem } from '../../camera/virbProtocol';
-import { clipServerPort, phoneCopy } from '../../platform/clipCache';
+import { clipServerInfo, phoneCopy } from '../../platform/clipCache';
 import { fetchBytes } from '../../platform/fetchBytes';
 import { isNativeApp } from '../../platform/nativeApp';
 
@@ -31,8 +31,8 @@ export function useGpsTrack(item: CameraMediaItem, isDemo: boolean): GpsPoint[] 
     let current = true;
     const load = async () => {
       if (item.onPhone) {
-        const port = await clipServerPort();
-        if (port !== undefined) return readGpsTrack(phoneCopy(item, port));
+        const server = await clipServerInfo();
+        if (server) return readGpsTrack(phoneCopy(item, server));
       }
       if (item.previewUrl) return readGpsTrack(bytesSource(await fetchBytes(item.previewUrl)));
       return undefined;

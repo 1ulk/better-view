@@ -52,7 +52,6 @@ public class CameraWifiPlugin extends Plugin {
     /** The JS call waiting for the join to finish; null once answered. */
     private PluginCall pendingCall;
     private long deadline;
-    private String ssid;
 
     @PluginMethod
     public void connect(PluginCall call) {
@@ -65,7 +64,6 @@ public class CameraWifiPlugin extends Plugin {
         }
         release();
 
-        this.ssid = ssid;
         request = new NetworkRequest.Builder()
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                 // The camera's network has no internet; don't let Android reject it for that.
@@ -112,7 +110,7 @@ public class CameraWifiPlugin extends Plugin {
                 JSObject details = describe(connectivity.getLinkProperties(network));
                 details.put("bound", bound);
                 details.put("vpnActive", isVpnActive(connectivity));
-                Log.i(TAG, "Joined " + ssid + ": " + details);
+                Log.i(TAG, "Joined camera hotspot; process bound=" + bound);
                 answer(details, null);
             }
 

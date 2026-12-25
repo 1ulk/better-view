@@ -117,7 +117,9 @@ public class PlateReaderPlugin extends Plugin {
             } catch (Throwable unavailable) {
                 accelerator = "default CPU (XNNPACK unavailable: " + unavailable.getMessage() + ")";
             }
-            scanner = PlateScanner.withModels(OrtEnvironment.getEnvironment(), asset("plates/plate-detector.onnx"),
+            OrtEnvironment environment = OrtEnvironment.getEnvironment();
+            environment.setTelemetry(false);
+            scanner = PlateScanner.withModels(environment, asset("plates/plate-detector.onnx"),
                     asset("plates/plate-reader.onnx"), options);
         }
         return scanner;

@@ -174,30 +174,72 @@ function parseDate(value: unknown): Date | undefined {
   return parsed && !Number.isNaN(parsed.getTime()) ? parsed : undefined;
 }
 
-/** `path` as a full URL on the same camera as `base` (the Mini 2 already sends full URLs). */
-function absoluteUrl(path: string | undefined, base: string): string | undefined {
-  if (!path) return undefined;
+/** Local/private camera addresses only, so a reply cannot make the app contact a public tracker. */
+function isLocalHostname(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local')) return true;
+  if (host.includes(':') && (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80'))) return true;
+  const parts = host.split('.');
+  if (parts.length !== 4 || parts.some((part) => !/^\d{1,3}$/.test(part))) return false;
+  const octets = parts.map(Number);
+  if (octets.some((octet) => octet > 255)) return false;
+  const a = octets[0]!;
+  const b = octets[1]!;
+  return a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
+
+/** Only local HTTP(S) media is safe to load; preserve the camera's original spelling. */
+function httpUrl(value: unknown): string | undefined {
+  const text = asString(value);
+  if (!text) return undefined;
   try {
-    return new URL(path, base).toString();
+    const url = new URL(text);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && isLocalHostname(url.hostname) ? text : undefined;
   } catch {
     return undefined;
   }
 }
 
+/** `path` as an HTTP(S) URL on the same camera as `base`. */
+function absoluteUrl(path: string | undefined, base: string): string | undefined {
+  if (!path) return undefined;
+  try {
+    const url = new URL(path, base);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function sameOrigin(a: string, b: string): boolean {
+  return new URL(a).origin === new URL(b).origin;
+}
+
+/** Data images are generated locally; remote thumbnails must stay on the clip's origin. */
+function safeThumbnailUrl(value: unknown, base: string): string | undefined {
+  const text = asString(value);
+  if (!text) return undefined;
+  if (/^data:image\//i.test(text)) return text;
+  const url = absoluteUrl(text, base);
+  return url && sameOrigin(url, base) ? url : undefined;
+}
+
 export function parseMediaList(response: Json): CameraMediaItem[] {
   const media = Array.isArray(response.media) ? (response.media as Json[]) : [];
   return media.flatMap((item): CameraMediaItem[] => {
-    const url = asString(item.url);
+    const url = httpUrl(item.url);
     if (!url) return [];
     const kind = mediaKind(item, url);
+    const preview = kind === 'video' ? absoluteUrl(asString(item.lowResVideoPath), url) : undefined;
     return [
       {
         id: url,
         name: asString(item.name) ?? url.split('/').pop() ?? url,
         kind,
         url,
-        previewUrl: kind === 'video' ? absoluteUrl(asString(item.lowResVideoPath), url) : undefined,
-        thumbnailUrl: asString(item.thumbnailUrl) ?? asString(item.thumbnail) ?? (kind === 'photo' ? url : undefined),
+        previewUrl: preview && sameOrigin(preview, url) ? preview : undefined,
+        thumbnailUrl: safeThumbnailUrl(asString(item.thumbnailUrl) ?? asString(item.thumbnail), url) ?? (kind === 'photo' ? url : undefined),
         canQueryThumbnail: typeof item.thumbInfo === 'object' && item.thumbInfo !== null,
         date: parseDate(item.date),
         durationSeconds: asNumber(item.duration),

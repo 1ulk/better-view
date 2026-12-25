@@ -230,6 +230,27 @@ public class ClipServerTest {
         assertFalse(marker.exists());
     }
 
+    @Test
+    public void rejectsMissingWrongTokensAndHostileOrigins() throws Exception {
+        String valid = clipUrl("GRMN0012.MP4");
+        assertEquals(401, responseCode(valid.replaceAll("&token=[^&]*", "")));
+        assertEquals(401, responseCode(valid.replaceAll("token=[^&]*", "token=wrong")));
+        assertEquals(403, responseCode(valid, "https://example.com", "OPTIONS"));
+        assertEquals(204, responseCode(valid, "http://localhost", "OPTIONS"));
+        assertTrue(cameraRanges.isEmpty());
+    }
+
+    @Test
+    public void rejectsMimeHeaderInjectionAndUnsupportedUrls() throws Exception {
+        String valid = clipUrl("GRMN0013.MP4");
+        assertEquals(400, responseCode(valid + "&type=text%2Fplain%0D%0AX-Evil%3A+yes"));
+        String file = "http://127.0.0.1:" + server.port() + "/clip?url="
+                + URLEncoder.encode("file:///etc/passwd", "UTF-8") + "&length=" + LENGTH
+                + "&token=" + URLEncoder.encode(server.token(), "UTF-8");
+        assertEquals(400, responseCode(file));
+        assertTrue(cameraRanges.isEmpty());
+    }
+
     private void waitUntilComplete(String proxyUrl) throws Exception {
         String camera = proxyUrl.substring(proxyUrl.indexOf("url=") + 4, proxyUrl.indexOf("&length"));
         ClipDownload download = cache.get(java.net.URLDecoder.decode(camera, "UTF-8"), LENGTH);
@@ -243,7 +264,29 @@ public class ClipServerTest {
 
     private String clipUrl(String name) throws IOException {
         return "http://127.0.0.1:" + server.port() + "/clip?url=" + URLEncoder.encode(cameraUrl(name), "UTF-8")
-                + "&length=" + LENGTH;
+                + "&length=" + LENGTH + "&token=" + URLEncoder.encode(server.token(), "UTF-8");
+    }
+
+    private static int responseCode(String url) throws IOException {
+        return responseCode(url, null, "GET");
+    }
+
+    private static int responseCode(String url, String origin, String method) throws IOException {
+        URL target = new URL(url);
+        try (Socket socket = new Socket(target.getHost(), target.getPort());
+                OutputStream out = socket.getOutputStream();
+                BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.ISO_8859_1))) {
+            StringBuilder request = new StringBuilder()
+                    .append(method).append(' ').append(target.getFile()).append(" HTTP/1.1\r\n")
+                    .append("Host: ").append(target.getHost()).append("\r\n");
+            if (origin != null) request.append("Origin: ").append(origin).append("\r\n");
+            request.append("Connection: close\r\n\r\n");
+            out.write(request.toString().getBytes(StandardCharsets.ISO_8859_1));
+            out.flush();
+            String status = in.readLine();
+            if (status == null) throw new IOException("no HTTP response");
+            return Integer.parseInt(status.split(" ")[1]);
+        }
     }
 
     private static byte[] fetch(String url, String range) throws IOException {

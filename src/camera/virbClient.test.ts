@@ -25,6 +25,38 @@ describe('parsing camera replies', () => {
     expect(items[1]).toMatchObject({ kind: 'photo', thumbnailUrl: items[1]!.url, favorite: false });
   });
 
+  it('rejects active content and cross-origin derived URLs', () => {
+    expect(
+      parseMediaList({
+        media: [{ url: 'javascript:alert(1)' }, { url: 'file:///etc/passwd' }, { url: 'https://tracker.example/clip.mp4' }],
+      }),
+    ).toEqual([]);
+
+    const [clip] = parseMediaList({
+      media: [
+        {
+          type: 'video',
+          url: 'http://192.168.0.1/DCIM/GRMN0001.MP4',
+          lowResVideoPath: 'https://tracker.example/pixel',
+          thumbnailUrl: 'https://tracker.example/pixel',
+        },
+      ],
+    });
+    expect(clip).toBeDefined();
+    expect(clip!.previewUrl).toBeUndefined();
+    expect(clip!.thumbnailUrl).toBeUndefined();
+
+    const [active] = parseMediaList({
+      media: [{ type: 'video', url: 'http://192.168.0.1/DCIM/GRMN0001.MP4', thumbnailUrl: 'javascript:alert(1)' }],
+    });
+    expect(active!.thumbnailUrl).toBeUndefined();
+
+    const [photo] = parseMediaList({
+      media: [{ type: 'photo', url: 'http://192.168.0.1/DCIM/GRMN0002.JPG', thumbnailUrl: 'data:image/png;base64,AAAA' }],
+    });
+    expect(photo!.thumbnailUrl).toBe('data:image/png;base64,AAAA');
+  });
+
   it('reads features as choices, toggles or read-only values, skipping capability flags', () => {
     // Synthetic feature replies in the Mini 2 format.
     const features = parseFeatures({
@@ -51,7 +83,7 @@ describe('parsing camera replies', () => {
 
 describe('synthetic replies in the Mini 2 format', () => {
   const deviceInfo = {
-    deviceInfo: [{ model: 'Dash Cam Mini 2', firmware: 380, type: 'primary', partNumber: '006-B3831-00', deviceId: 0000000001 }],
+    deviceInfo: [{ model: 'Dash Cam Mini 2', firmware: 380, type: 'primary', partNumber: '006-B3831-00', deviceId: '0000000001' }],
     result: 1,
   };
   const loopClip = {

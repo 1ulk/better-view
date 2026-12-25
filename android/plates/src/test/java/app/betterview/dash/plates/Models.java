@@ -11,9 +11,15 @@ final class Models {
 
     private Models() {}
 
+    private static OrtEnvironment environment() throws Exception {
+        OrtEnvironment environment = OrtEnvironment.getEnvironment();
+        environment.setTelemetry(false);
+        return environment;
+    }
+
     static PlateScanner scanner() throws Exception {
         File folder = new File(System.getProperty("plates.models"));
-        return PlateScanner.withModels(OrtEnvironment.getEnvironment(),
+        return PlateScanner.withModels(environment(),
                 // -Dplates.detector=<path> tries another detector (for comparing model sizes).
                 Files.readAllBytes(new File(System.getProperty("plates.detector", new File(folder, "plate-detector.onnx").getPath())).toPath()),
                 Files.readAllBytes(new File(folder, "plate-reader.onnx").toPath()),
@@ -22,7 +28,7 @@ final class Models {
 
     static PlateReader reader() throws Exception {
         File folder = new File(System.getProperty("plates.models"));
-        return new PlateReader(OrtEnvironment.getEnvironment(),
+        return new PlateReader(environment(),
                 Files.readAllBytes(new File(folder, "plate-reader.onnx").toPath()), new OrtSession.SessionOptions());
     }
 

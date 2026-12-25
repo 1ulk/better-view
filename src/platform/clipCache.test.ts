@@ -11,17 +11,18 @@ const clip: CameraMediaItem = {
   favorite: false,
   sizeBytes: 58_000_000,
 };
+const server = { port: 41234, token: 'test token/+' };
 
 describe('playbackUrl', () => {
-  it('plays through the local server with the clip’s real size', () => {
-    expect(playbackUrl(clip, 41234)).toBe(
-      'http://127.0.0.1:41234/clip?url=http%3A%2F%2F192.168.0.1%3A80%2FDCIM%2F100UNSVD%2FGRMN0001.MP4&length=58000000',
+  it('plays through the authenticated local server with a synthetic size and encoded token', () => {
+    expect(playbackUrl(clip, server)).toBe(
+      'http://127.0.0.1:41234/clip?url=http%3A%2F%2F192.168.0.1%3A80%2FDCIM%2F100UNSVD%2FGRMN0001.MP4&length=58000000&token=test%20token%2F%2B',
     );
   });
 
   it('goes straight to the camera without a server, a size, or for photos', () => {
     expect(playbackUrl(clip, undefined)).toBe(clip.url);
-    expect(playbackUrl({ ...clip, sizeBytes: undefined }, 41234)).toBe(clip.url);
-    expect(playbackUrl({ ...clip, kind: 'photo' }, 41234)).toBe(clip.url);
+    expect(playbackUrl({ ...clip, sizeBytes: undefined }, server)).toBe(clip.url);
+    expect(playbackUrl({ ...clip, kind: 'photo' }, server)).toBe(clip.url);
   });
 });

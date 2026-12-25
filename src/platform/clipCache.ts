@@ -15,8 +15,13 @@ export interface ClipProgress {
   complete: boolean;
 }
 
+export interface ClipServerInfo {
+  port: number;
+  token: string;
+}
+
 interface ClipCachePlugin {
-  server(): Promise<{ port: number }>;
+  server(): Promise<ClipServerInfo>;
   prefetch(options: { url: string; length: number }): Promise<ClipProgress>;
   progress(options: { url: string; length: number }): Promise<ClipProgress>;
   forget(options: { url: string; length: number }): Promise<void>;
@@ -25,22 +30,21 @@ interface ClipCachePlugin {
 
 const ClipCache = registerPlugin<ClipCachePlugin>('ClipCache');
 
-let port: Promise<number | undefined> | undefined;
+let server: Promise<ClipServerInfo | undefined> | undefined;
 
-/** The local server's port, starting it on first use; undefined outside the app or if it can't start. */
-export function clipServerPort(): Promise<number | undefined> {
-  port ??= isNativeApp() ? ClipCache.server().then(({ port }) => port, () => undefined) : Promise.resolve(undefined);
-  return port;
+/** The local server's address and per-process token, starting it on first use. */
+export function clipServerInfo(): Promise<ClipServerInfo | undefined> {
+  server ??= isNativeApp() ? ClipCache.server().catch(() => undefined) : Promise.resolve(undefined);
+  return server;
 }
 
 /**
- * Where the player should load `item` from: the local server when there is
- * one and we know the clip's real size (the camera pads files beyond it),
- * otherwise straight from the camera.
+ * Where the player should load `item` from: the authenticated local server
+ * when there is one and we know the clip's real size, otherwise the camera.
  */
-export function playbackUrl(item: CameraMediaItem, serverPort: number | undefined): string {
-  if (serverPort === undefined || item.kind !== 'video' || !item.sizeBytes) return item.url;
-  return `http://127.0.0.1:${serverPort}/clip?url=${encodeURIComponent(item.url)}&length=${item.sizeBytes}`;
+export function playbackUrl(item: CameraMediaItem, server: ClipServerInfo | undefined): string {
+  if (server === undefined || item.kind !== 'video' || !item.sizeBytes) return item.url;
+  return `http://127.0.0.1:${server.port}/clip?url=${encodeURIComponent(item.url)}&length=${item.sizeBytes}&token=${encodeURIComponent(server.token)}`;
 }
 
 /** Whether the app can copy `item`'s full-quality file to the phone (needs the app and the clip's real size). */
@@ -68,8 +72,8 @@ export async function clipsOnPhone(items: CameraMediaItem[]): Promise<Set<string
  * WebView's own fetch (Capacitor replaces `fetch` with one that sends
  * everything through native code as text).
  */
-export function phoneCopy(item: CameraMediaItem, serverPort: number): ByteSource {
-  const url = playbackUrl(item, serverPort);
+export function phoneCopy(item: CameraMediaItem, server: ClipServerInfo): ByteSource {
+  const url = playbackUrl(item, server);
   const webFetch = (window as unknown as { CapacitorWebFetch?: typeof fetch }).CapacitorWebFetch ?? fetch;
   return {
     length: item.sizeBytes!,

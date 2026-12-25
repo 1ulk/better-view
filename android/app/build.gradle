@@ -1,11 +1,17 @@
 apply plugin: 'com.android.application'
 
-// Release signing comes from android/keystore.properties (not in git); without it, release builds are unsigned.
+// Local signing uses android/keystore.properties (not in git). CI can instead supply
+// ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD.
+// Without either, release builds are unsigned.
 def keystorePropertiesFile = rootProject.file('keystore.properties')
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
 }
+def environmentKeystore = System.getenv('ANDROID_KEYSTORE_PATH')
+def hasReleaseSigning = environmentKeystore != null || keystorePropertiesFile.exists()
+def appVersionCode = Integer.parseInt(project.findProperty('appVersionCode')?.toString() ?: '2')
+def appVersionName = project.findProperty('appVersionName')?.toString() ?: '1.1'
 
 android {
     namespace = "app.dashcam.viewer"
@@ -14,8 +20,8 @@ android {
         applicationId "app.dashcam.viewer"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.1"
+        versionCode appVersionCode
+        versionName appVersionName
         ndk {
             // Every Android 10+ phone worth supporting is 64-bit ARM; this keeps ONNX Runtime's native code to one copy.
             abiFilters 'arm64-v8a'
@@ -28,7 +34,14 @@ android {
         }
     }
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        if (environmentKeystore != null) {
+            release {
+                storeFile rootProject.file(environmentKeystore)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        } else if (keystorePropertiesFile.exists()) {
             release {
                 storeFile rootProject.file(keystoreProperties['storeFile'])
                 storePassword keystoreProperties['storePassword']
@@ -43,7 +56,7 @@ android {
     }
     buildTypes {
         release {
-            if (keystorePropertiesFile.exists()) signingConfig signingConfigs.release
+            if (hasReleaseSigning) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

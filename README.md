@@ -50,6 +50,10 @@ keytool -genkeypair -keystore android/keystore/dashcam-release.jks -alias dashca
 
 Without `keystore.properties`, release builds come out unsigned. A debug and a release build can't be installed over each other (different keys), so uninstall one first.
 
+### GitHub builds and phone updates
+
+GitHub Actions builds a debug APK for pushes, pull requests and manual runs. A version tag such as `v1.2.0` also builds a signed release APK and publishes it as a GitHub Release. See [GitHub APK builds and releases](docs/RELEASES.md) for the one-time signing setup, publishing commands, and automatic update checks with Obtainium.
+
 ## Develop
 
 ```sh

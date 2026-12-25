@@ -54,7 +54,7 @@ export async function retry<T>(
   for (let i = 0; i < attempts; i++) {
     throwIfCancelled(signal);
     try {
-      return await attempt();
+      return await abortable(attempt(), signal);
     } catch (error) {
       lastError = error;
       if (i < attempts - 1) await abortable(sleep(delayMs), signal);

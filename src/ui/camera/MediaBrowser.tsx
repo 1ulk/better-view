@@ -40,6 +40,8 @@ export function MediaBrowser({ camera }: { camera: CameraState }) {
   /** For the loop recordings tab: delete everything, or only clips older than this many months. */
   const [olderThanMonths, setOlderThanMonths] = useState<number | null>(null);
   const visible = useMemo(() => filterMedia(camera.media, filter), [camera.media, filter]);
+  const openItem = visible.find((item) => item.id === openId);
+  const viewerOpen = openItem !== undefined;
   const days = useMemo(() => groupByDay(visible), [visible]);
   const picked = useMemo(() => visible.filter((item) => selected?.has(item.id)), [visible, selected]);
   const loopToDelete = useMemo(
@@ -51,9 +53,14 @@ export function MediaBrowser({ camera }: { camera: CameraState }) {
 
   // While a clip is open, background thumbnail loading pauses so playback gets the bandwidth.
   useEffect(() => {
-    setViewing(openId !== null);
+    setViewing(viewerOpen);
     return () => setViewing(false);
-  }, [openId, setViewing]);
+  }, [viewerOpen, setViewing]);
+
+  // A refresh or filter change can remove the open clip; don't leave a hidden page behind.
+  useEffect(() => {
+    if (openId !== null && !viewerOpen) setOpenId(null);
+  }, [openId, viewerOpen]);
 
   const toggle = (id: string) =>
     setSelected((current) => {
@@ -69,7 +76,7 @@ export function MediaBrowser({ camera }: { camera: CameraState }) {
 
   return (
     // While a clip is open the page behind it isn't drawn, so the player has the phone to itself.
-    <div className="stack" data-viewing={openId !== null || undefined}>
+    <div className="stack" data-viewing={viewerOpen || undefined}>
       <CameraSummary camera={camera} onShowLoop={() => setFilter('loop')} />
 
       <div className="segmented" role="radiogroup" aria-label="Show">
@@ -163,11 +170,11 @@ export function MediaBrowser({ camera }: { camera: CameraState }) {
         </section>
       ))}
 
-      {openId && (
+      {openItem && (
         <MediaViewer
-          key={openId}
+          key={openItem.id}
           items={visible}
-          openId={openId}
+          openId={openItem.id}
           isDemo={camera.connection!.isDemo}
           offline={!!camera.connection!.offline}
           deleting={deleting}

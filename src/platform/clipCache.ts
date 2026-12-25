@@ -19,7 +19,7 @@ interface ClipCachePlugin {
   server(): Promise<{ port: number }>;
   prefetch(options: { url: string; length: number }): Promise<ClipProgress>;
   progress(options: { url: string; length: number }): Promise<ClipProgress>;
-  forget(options: { url: string }): Promise<void>;
+  forget(options: { url: string; length: number }): Promise<void>;
   cached(options: { clips: Array<{ url: string; length: number }> }): Promise<{ urls: string[] }>;
 }
 
@@ -83,5 +83,7 @@ export function phoneCopy(item: CameraMediaItem, serverPort: number): ByteSource
 /** Drop the phone's copies (and stop their downloads), so the camera will delete the files. */
 export async function forgetClips(items: CameraMediaItem[]): Promise<void> {
   if (!isNativeApp()) return;
-  await Promise.all(items.map((item) => ClipCache.forget({ url: item.url }).catch(() => undefined)));
+  await Promise.all(
+    items.filter(canCache).map((item) => ClipCache.forget({ url: item.url, length: item.sizeBytes! }).catch(() => undefined)),
+  );
 }

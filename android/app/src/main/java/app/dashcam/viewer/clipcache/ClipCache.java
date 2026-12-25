@@ -111,12 +111,23 @@ public final class ClipCache {
     /** Stop downloading this clip and delete what we have (before deleting it on the camera). */
     public synchronized void forget(String url) {
         ClipDownload download = downloads.remove(url);
-        if (download == null) return;
-        download.cancel();
+        if (download != null) deleteCopy(download, download.file);
+    }
+
+    /** Also find a complete copy after a restart, when there is no in-memory download for it. */
+    public synchronized void forget(String url, long length) {
+        ClipDownload download = downloads.remove(url);
+        File file = new File(folder, key(url, length) + ".mp4");
+        if (download != null) deleteCopy(download, download.file);
+        if (download == null || !download.file.equals(file)) deleteCopy(null, file);
+    }
+
+    private static void deleteCopy(ClipDownload download, File file) {
+        if (download != null) download.cancel();
         //noinspection ResultOfMethodCallIgnored
-        download.file.delete();
+        file.delete();
         //noinspection ResultOfMethodCallIgnored
-        doneMarker(download.file).delete();
+        doneMarker(file).delete();
     }
 
     /** Make room for `incoming` bytes by deleting the least recently used complete clips. */

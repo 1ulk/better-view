@@ -3,6 +3,7 @@
  * callers fall back to showing instructions instead.
  */
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { abortable, sleep, throwIfCancelled } from '../util/async';
 
 /** True inside the Android app, false in a browser. */
 export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
@@ -43,7 +44,8 @@ const APPROVED_NETWORKS_KEY = 'dashcam.approvedNetworks';
 
 function approvedNetworks(): string[] {
   try {
-    return JSON.parse(localStorage.getItem(APPROVED_NETWORKS_KEY) ?? '[]') as string[];
+    const stored: unknown = JSON.parse(localStorage.getItem(APPROVED_NETWORKS_KEY) ?? '[]');
+    return Array.isArray(stored) ? stored.filter((ssid): ssid is string => typeof ssid === 'string') : [];
   } catch {
     return [];
   }
@@ -56,15 +58,26 @@ const JOIN_RETRY_DELAY_MS = 3000;
  * before. Tries twice: a camera that still remembers an earlier connection
  * from this phone turns it away until that one times out.
  */
-export async function joinCameraWifi(network: { ssid: string; password: string }): Promise<CameraNetworkDetails> {
+export async function joinCameraWifi(
+  network: { ssid: string; password: string },
+  signal?: AbortSignal,
+): Promise<CameraNetworkDetails> {
+  throwIfCancelled(signal);
   const approved = approvedNetworks();
+  const connect = () =>
+    abortable(CameraWifi.connect({ ...network, rescan: approved.includes(network.ssid) }), signal, () =>
+      void CameraWifi.disconnect().catch(() => undefined),
+    );
   let details: CameraNetworkDetails;
   try {
-    details = await CameraWifi.connect({ ...network, rescan: approved.includes(network.ssid) });
+    details = await connect();
   } catch {
-    await new Promise((resolve) => setTimeout(resolve, JOIN_RETRY_DELAY_MS));
-    details = await CameraWifi.connect({ ...network, rescan: approved.includes(network.ssid) });
+    // In particular, never let a cancelled first attempt schedule a fresh join.
+    throwIfCancelled(signal);
+    await abortable(sleep(JOIN_RETRY_DELAY_MS), signal);
+    details = await connect();
   }
+  throwIfCancelled(signal);
   if (!approved.includes(network.ssid)) {
     try {
       localStorage.setItem(APPROVED_NETWORKS_KEY, JSON.stringify([...approved, network.ssid]));

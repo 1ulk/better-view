@@ -7,6 +7,7 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { CameraMediaItem } from '../camera/virbProtocol';
 import type { PlateFound } from '../camera/plateStore';
 import { canCache } from './clipCache';
+import { throwIfCancelled } from '../util/async';
 
 export type PlateProgress = { stage: 'download' | 'reading'; fraction: number };
 
@@ -26,11 +27,14 @@ export async function readPlates(
   onProgress: (progress: PlateProgress) => void,
   signal: AbortSignal,
 ): Promise<PlateFound[]> {
+  throwIfCancelled(signal);
   const listener = await PlateReader.addListener('progress', onProgress);
   const cancel = () => void PlateReader.cancel();
   signal.addEventListener('abort', cancel, { once: true });
   try {
+    throwIfCancelled(signal);
     const { plates } = await PlateReader.read({ url: item.url, length: item.sizeBytes! });
+    throwIfCancelled(signal);
     return plates;
   } finally {
     signal.removeEventListener('abort', cancel);

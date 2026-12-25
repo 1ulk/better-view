@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadPlates, type PlateFound } from '../../camera/plateStore';
@@ -51,6 +51,27 @@ describe('PlatesPanel', () => {
     // Unsure readings are labelled as such.
     expect(screen.getByRole('button', { name: 'XY64 ZTR, show in the video' })).toHaveTextContent('best guess');
     expect(loadPlates(clip)?.plates).toHaveLength(2);
+  });
+
+  it('starts only one read when the button is double-clicked', async () => {
+    let finish: (plates: PlateFound[]) => void = () => undefined;
+    const read: ReadPlates = vi.fn(
+      () =>
+        new Promise<PlateFound[]>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(<PlatesPanel item={clip} read={read} onShow={() => undefined} />);
+    const button = screen.getByRole('button', { name: 'Read plates' });
+
+    act(() => {
+      button.click();
+      button.click();
+    });
+    expect(read).toHaveBeenCalledOnce();
+
+    await act(async () => finish([]));
+    expect(await screen.findByText('No plates found in this clip.')).toBeInTheDocument();
   });
 
   it('jumps the video to where a plate was clearest', async () => {

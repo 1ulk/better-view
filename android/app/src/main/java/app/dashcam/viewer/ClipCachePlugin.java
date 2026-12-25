@@ -96,7 +96,13 @@ public class ClipCachePlugin extends Plugin {
     @PluginMethod
     public void forget(PluginCall call) {
         String url = call.getString("url");
-        if (url != null) Clips.cache(getContext()).forget(url);
+        long length = call.getData().optLong("length", 0L);
+        if (url == null || length <= 0) {
+            call.reject("url and length are required");
+            return;
+        }
+        // The length is part of the file key, so a copy can be found even after an app restart.
+        Clips.cache(getContext()).forget(url, length);
         call.resolve();
     }
 }

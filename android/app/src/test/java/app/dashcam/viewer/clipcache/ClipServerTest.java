@@ -213,6 +213,23 @@ public class ClipServerTest {
         assertFalse(download.file.exists());
     }
 
+    @Test
+    public void forgettingAClipAfterRestartDeletesItsCopy() throws Exception {
+        String url = clipUrl("GRMN0011.MP4");
+        fetch(url, null);
+        waitUntilComplete(url);
+        String cameraUrl = cameraUrl("GRMN0011.MP4");
+        File copy = cache.get(cameraUrl, LENGTH).file;
+        File marker = new File(folder, copy.getName().replace(".mp4", ".done"));
+        assertTrue(copy.exists());
+        assertTrue(marker.exists());
+
+        ClipCache restarted = new ClipCache(folder, 64L * 1024 * 1024);
+        restarted.forget(cameraUrl, LENGTH);
+        assertFalse(copy.exists());
+        assertFalse(marker.exists());
+    }
+
     private void waitUntilComplete(String proxyUrl) throws Exception {
         String camera = proxyUrl.substring(proxyUrl.indexOf("url=") + 4, proxyUrl.indexOf("&length"));
         ClipDownload download = cache.get(java.net.URLDecoder.decode(camera, "UTF-8"), LENGTH);

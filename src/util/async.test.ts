@@ -17,6 +17,15 @@ describe('abortable', () => {
 });
 
 describe('retry', () => {
+  it('stops waiting for an in-flight attempt once cancelled', async () => {
+    const controller = new AbortController();
+    const attempt = vi.fn(() => new Promise(() => undefined));
+    const pending = retry(attempt, { attempts: 1, delayMs: 0, signal: controller.signal });
+    controller.abort();
+    await expect(pending).rejects.toBeInstanceOf(CancelledError);
+    expect(attempt).toHaveBeenCalledOnce();
+  });
+
   it('stops retrying once cancelled', async () => {
     const controller = new AbortController();
     const attempt = vi.fn(async () => {

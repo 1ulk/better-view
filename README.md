@@ -12,9 +12,9 @@ Also: how full the card is (with a warning when it's nearly full), select-and-de
 ## Offline, private, open source
 
 - **Works offline.** The app talks to nothing but your camera, over Bluetooth and the camera's own Wi-Fi. No internet connection is needed, ever.
-- **No account, no cloud, no tracking.** No sign-in, no analytics, no ads, no crash reporting, no Google services. The only outside address in the source is OpenStreetMap, for "Open in maps" in a browser, used only when tapped (check with `grep -rn "https\?://" src`).
+- **No account, no cloud, no tracking.** No sign-in, no analytics, no ads, no crash reporting, no Google services. The only outside addresses in the app source are OpenStreetMap, for "Open in maps" in a browser, and DVLA's official vehicle checker; both are used only when tapped (check with `grep -rn "https\?://" src`).
 - **Browse without the camera.** The last list from each camera, with thumbnails, is kept on the phone ("On this phone" on the connect screen). Clips you've watched in full quality or saved play with the camera switched off, speed and route included.
-- **Your footage and locations stay on your phone.** Thumbnails, the clip list and cached clips are kept in the app's private storage. Speed and route are read from the clip's own GPS track, on the phone, and drawn without map tiles. "Open in maps" hands one spot to a map app of your choice, only when you tap it; open-source apps like [Organic Maps](https://organicmaps.app) and [OsmAnd](https://osmand.net) work offline too.
+- **Your footage and locations stay on your phone.** Thumbnails, the clip list and cached clips are kept in the app's private storage. Speed and route are read from the clip's own GPS track, on the phone, and drawn without map tiles. "Open in maps" hands one spot to a map app of your choice, only when you tap it; open-source apps like [Organic Maps](https://organicmaps.app) and [OsmAnd](https://osmand.net) work offline too. Android cloud backup is disabled for the app, so this data is not uploaded or restored onto another phone.
 - **No location permission** on Android 12 and later. Android 10–11 require it for any Bluetooth scan; the app never reads your location.
 - **Plates are read on the phone, one clip at a time.** "Read plates" lists the plates in a clip you choose, with pictures and car colours, using open-source models inside the app. There's no scanning of all footage and no list across clips; results stay with that clip and go when it's deleted. "Tax & MOT" opens DVLA's official checker in your browser, only when you tap it. See [docs/PLATES.md](docs/PLATES.md).
 - **Open source.** All of it, including the reverse-engineered protocol in [docs/PROTOCOL.md](docs/PROTOCOL.md). Third-party licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
@@ -25,7 +25,7 @@ The Bluetooth and Wi-Fi details were worked out on a Dash Cam Mini 2. Other Garm
 
 ## Build and install
 
-Needs Node 20+, Java 21 and the Android SDK (platform 36).
+Needs Node 22+, Java 21 and the Android SDK (platform 36).
 
 ```sh
 npm install

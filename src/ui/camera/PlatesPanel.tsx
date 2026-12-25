@@ -47,19 +47,23 @@ export function PlatesPanel({ item, read, onShow }: PlatesPanelProps) {
   useEffect(() => () => reading.current?.abort(), []);
 
   const start = async () => {
+    if (reading.current) return; // a double tap must not start a second native read
     const controller = new AbortController();
     reading.current = controller;
     setError(null);
     setProgress({ stage: 'download', fraction: 0 });
     try {
       const plates = await read(item, setProgress, controller.signal);
+      if (controller.signal.aborted) return;
       savePlates(item, plates);
       setResults(loadPlates(item) ?? { readAt: new Date(), plates });
     } catch (problem) {
       if (!isCancelled(problem)) setError(problem instanceof Error ? problem : new Error(String(problem)));
     } finally {
-      reading.current = null;
-      setProgress(null);
+      if (reading.current === controller) {
+        reading.current = null;
+        setProgress(null);
+      }
     }
   };
 

@@ -17,7 +17,7 @@ import { httpTransport, VirbClient } from '../../camera/virbClient';
 import type { CameraInfo, CameraMediaItem, CameraStatus } from '../../camera/virbProtocol';
 import { clipsOnPhone, forgetClips } from '../../platform/clipCache';
 import { CameraWifi, isNativeApp, joinCameraWifi, type CameraNetworkDetails } from '../../platform/nativeApp';
-import { abortable, isCancelled } from '../../util/async';
+import { isCancelled, throwIfCancelled } from '../../util/async';
 import { useAsyncAction } from '../shared';
 import { useThumbnails } from './useThumbnails';
 
@@ -112,25 +112,31 @@ export function useCamera() {
    * Connect to a camera's footage API; throws if it doesn't answer. The last
    * list seen for this camera shows straight away while the fresh one loads.
    */
-  const openCamera = useCallback(async (client: VirbClient, address: string, isDemo: boolean, network?: CameraNetwork) => {
-    const info = await client.deviceInfo();
-    const opened: CameraConnection = { client, info, address, isDemo, network };
-    const cached = isDemo ? undefined : loadMediaList(info);
-    if (cached) {
-      setMedia(cached);
-      setConnection(opened);
-    }
-    const fresh = await client.mediaList();
-    setMedia(fresh);
-    setConnection((current) => current ?? opened);
-    if (network) setModels((previous) => ({ ...previous, [network.ssid]: info.model }));
-    if (!isDemo) {
-      saveMediaList(info, fresh);
-      rememberVisit(info, fresh);
-      if (network) rememberCameraModel(network.ssid, info.model);
-    }
-    void client.status().then(setStatus, () => undefined);
-  }, []);
+  const openCamera = useCallback(
+    async (client: VirbClient, address: string, isDemo: boolean, network?: CameraNetwork, signal?: AbortSignal) => {
+      throwIfCancelled(signal);
+      const info = await client.deviceInfo();
+      throwIfCancelled(signal);
+      const opened: CameraConnection = { client, info, address, isDemo, network };
+      const cached = isDemo ? undefined : loadMediaList(info);
+      if (cached) {
+        setMedia(cached);
+        setConnection(opened);
+      }
+      const fresh = await client.mediaList();
+      throwIfCancelled(signal);
+      setMedia(fresh);
+      setConnection((current) => current ?? opened);
+      if (network) setModels((previous) => ({ ...previous, [network.ssid]: info.model }));
+      if (!isDemo) {
+        saveMediaList(info, fresh);
+        rememberVisit(info, fresh);
+        if (network) rememberCameraModel(network.ssid, info.model);
+      }
+      void client.status().then(setStatus, () => undefined);
+    },
+    [],
+  );
 
   /** Join `network` and open the camera on it, remembering what Android reports about the join. */
   const joinDeps = useCallback((signal: AbortSignal) => {
@@ -138,11 +144,10 @@ export function useCamera() {
     const deps: JoinFlowDeps = {
       signal,
       // Releasing the network request is what makes a pending join give up.
-      joinWifi: async (network) =>
-        (joined = await abortable(joinCameraWifi(network), signal, () => void CameraWifi.disconnect().catch(() => undefined))),
+      joinWifi: async (network) => (joined = await joinCameraWifi(network, signal)),
       // The hotspot's gateway is the camera; fall back to the usual addresses.
       openFootage: (network) =>
-        firstAnswering(cameraAddresses(joined), (host) => openCamera(clientFor(host), host, false, network)),
+        firstAnswering(cameraAddresses(joined), (host) => openCamera(clientFor(host), host, false, network, signal)),
       onStep: setStep,
     };
     return { deps, joined: () => joined };
@@ -195,7 +200,12 @@ export function useCamera() {
           await result.bluetooth.disconnect().catch(() => undefined);
         } catch (error) {
           setStep(null);
-          if (isCancelled(error)) return;
+          if (isCancelled(error)) {
+            setConnection(null);
+            setMedia([]);
+            setStatus(undefined);
+            return;
+          }
           throw joined().address ? explainJoinFailure(error as Error, joined()) : error;
         }
       }),
@@ -218,7 +228,12 @@ export function useCamera() {
           await runJoinFlow(network, deps);
         } catch (error) {
           setStep(null);
-          if (isCancelled(error)) return;
+          if (isCancelled(error)) {
+            setConnection(null);
+            setMedia([]);
+            setStatus(undefined);
+            return;
+          }
           if (joined().address) throw explainJoinFailure(error as Error, joined());
           throw new Error(
             `Couldn't find the Wi-Fi of ${labels.get(network.ssid) ?? network.ssid}; it's probably switched off. Use "Use a different camera" to wake it over Bluetooth.`,
@@ -394,6 +409,7 @@ async function firstAnswering(addresses: string[], attempt: (address: string) =>
     try {
       return await attempt(address);
     } catch (error) {
+      if (isCancelled(error)) throw error;
       lastError = error;
     }
   }

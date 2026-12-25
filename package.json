@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "description": "An Android app for Garmin dash cams: connect over Bluetooth, join the camera's Wi-Fi, browse footage.",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

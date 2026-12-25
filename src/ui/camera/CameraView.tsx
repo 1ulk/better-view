@@ -11,6 +11,8 @@ type CameraTab = 'media' | 'settings';
 export function CameraView({ camera }: { camera: CameraState }) {
   const [tab, setTab] = useState<CameraTab>('media');
   if (!camera.connection) return <CameraConnect camera={camera} />;
+  // Wi-Fi can disappear while Settings is open; don't leave an unavailable tab selected.
+  const selected = camera.connection.offline && tab === 'settings' ? 'media' : tab;
 
   return (
     <>
@@ -20,11 +22,11 @@ export function CameraView({ camera }: { camera: CameraState }) {
           // Settings are read from the camera itself.
           ...(camera.connection.offline ? [] : [['settings', 'Settings'] as const]),
         ]}
-        selected={tab}
+        selected={selected}
         onSelect={setTab}
       />
-      {tab === 'media' && <MediaBrowser camera={camera} />}
-      {tab === 'settings' && <CameraSettings client={camera.connection.client} />}
+      {selected === 'media' && <MediaBrowser camera={camera} />}
+      {selected === 'settings' && <CameraSettings client={camera.connection.client} />}
     </>
   );
 }

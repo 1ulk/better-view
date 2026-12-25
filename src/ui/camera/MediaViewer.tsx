@@ -27,17 +27,27 @@ interface MediaViewerProps {
 
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-export function MediaViewer({ items, openId, isDemo, offline, deleting, onNavigate, onClose, onDelete }: MediaViewerProps) {
-  const index = items.findIndex((item) => item.id === openId);
-  const item = items[index];
+export function MediaViewer(props: MediaViewerProps) {
+  const item = props.items.find((each) => each.id === props.openId);
+  if (!item) return null;
+  // Keep hooks in a child so removing the open item unmounts it cleanly.
+  return <MediaViewerContent key={item.id} {...props} item={item} />;
+}
+
+interface MediaViewerContentProps extends MediaViewerProps {
+  item: CameraMediaItem;
+}
+
+function MediaViewerContent({ items, openId, isDemo, offline, deleting, onNavigate, onClose, onDelete, item }: MediaViewerContentProps) {
+  const index = items.findIndex((each) => each.id === openId);
   const previous = items[index - 1];
   const next = items[index + 1];
   // The parent keys this component by item, so this state starts fresh for every item.
   const [playbackFailed, setPlaybackFailed] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const saving = useSaveToPhone(item);
-  const playback = usePlayback(item ?? items[0]!, isDemo, video);
-  const track = useGpsTrack(item ?? items[0]!, isDemo);
+  const playback = usePlayback(item, isDemo, video);
+  const track = useGpsTrack(item, isDemo);
   /** Playback position, for the speed and route that follow it. */
   const [time, setTime] = useState(0);
   const { frame, zoom, zoomed, ...zoomGestures } = usePinchZoom();
@@ -52,7 +62,6 @@ export function MediaViewer({ items, openId, isDemo, offline, deleting, onNaviga
     return () => window.removeEventListener('keydown', onKey);
   }, [previous, next, onClose, onNavigate]);
 
-  if (!item) return null;
   /** Offline, only what's cached on the phone can be shown. */
   const onCameraOnly = !!offline && !item.onPhone;
 

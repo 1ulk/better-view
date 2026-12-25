@@ -32,7 +32,7 @@ export interface ClipPlates {
   plates: PlateFound[];
 }
 
-const PREFIX = 'dashcam.plates.';
+const PREFIX = 'betterviewdash.plates.';
 /** The camera reuses file names, so the size is part of the key. */
 const keyFor = (item: CameraMediaItem) => `${PREFIX}${item.url}#${item.sizeBytes ?? ''}`;
 

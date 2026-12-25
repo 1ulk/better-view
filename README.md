@@ -1,6 +1,6 @@
-# Dash Cam
+# Better View Dash
 
-An Android app for Garmin dash cams, built by reverse engineering the Garmin Drive app. One tap does what Garmin Drive makes painful:
+Better View Dash is an Android app for Garmin dash cams, built by reverse engineering the Garmin Drive app. One tap does what Garmin Drive makes painful:
 
 1. finds the camera over Bluetooth (pairing if needed),
 2. reads its Wi-Fi hotspot name and password and switches the hotspot on,
@@ -34,6 +34,8 @@ npm run android:install    # adb install onto a phone with USB debugging on
 ```
 
 The APK ends up at `android/app/build/outputs/apk/debug/app-debug.apk`. Android 10 or newer is needed.
+
+**Rename migration:** Better View Dash uses `app.betterview.dash`, replacing `app.dashcam.viewer`. It is a separate app, not a direct update. Uninstall the old Dash Cam app before installing this one; its local data and cache do not migrate.
 
 ### Release build
 
@@ -73,7 +75,7 @@ src/
   camera/      Connect flow, VIRB client and protocol, simulated camera, media helpers
   platform/    What only the Android app can do (joining the camera's Wi-Fi, saving to the gallery)
   ui/          React components
-android/       Capacitor's Android project; app/src/main/java/app/dashcam/viewer/ has the native plugins:
+android/       Capacitor's Android project; app/src/main/java/app/betterview/dash/ has the native plugins:
                CameraWifiPlugin (joins the hotspot), MediaSaverPlugin (saves to the gallery),
                ClipCachePlugin (plays and keeps clips on the phone), PlateReaderPlugin (reads plates)
 android/plates/  Number plate reading in plain Java, tested on the computer (docs/PLATES.md)

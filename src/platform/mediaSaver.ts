@@ -1,6 +1,6 @@
 /**
  * Save camera footage to the phone's gallery and share it (Android app only).
- * The native side is android/app/src/main/java/app/dashcam/viewer/MediaSaverPlugin.java.
+ * The native side is android/app/src/main/java/app/betterview/dash/MediaSaverPlugin.java.
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { CameraMediaItem } from '../camera/virbProtocol';

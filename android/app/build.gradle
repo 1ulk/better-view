@@ -14,10 +14,10 @@ def appVersionCode = Integer.parseInt(project.findProperty('appVersionCode')?.to
 def appVersionName = project.findProperty('appVersionName')?.toString() ?: '1.1'
 
 android {
-    namespace = "app.dashcam.viewer"
+    namespace = "app.betterview.dash"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.dashcam.viewer"
+        applicationId "app.betterview.dash"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode

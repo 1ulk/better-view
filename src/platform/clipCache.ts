@@ -1,6 +1,6 @@
 /**
  * Play clips through the app's cache (Android app only). The native side,
- * android/app/src/main/java/app/dashcam/viewer/clipcache/, runs a small
+ * android/app/src/main/java/app/betterview/dash/clipcache/, runs a small
  * server on the phone that copies each clip from the camera once, fetching
  * what the player needs first, and plays it from the phone; replays and
  * "Save to phone" then come from that copy.

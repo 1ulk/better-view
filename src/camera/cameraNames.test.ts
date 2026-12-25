@@ -24,7 +24,7 @@ describe('remembered models', () => {
     rememberCameraModel('DC Mini2-00001', 'Dash Cam Mini 2');
     rememberCameraModel('DC67W-00002', 'Dash Cam 67W');
     expect(knownCameraModels()).toEqual({ 'DC Mini2-00001': 'Dash Cam Mini 2', 'DC67W-00002': 'Dash Cam 67W' });
-    localStorage.setItem('dashcam.cameraModels', '{oops');
+    localStorage.setItem('betterviewdash.cameraModels', '{oops');
     expect(knownCameraModels()).toEqual({});
   });
 });

@@ -18,7 +18,7 @@ export function Header({ status, onDisconnect, disconnectLabel = 'Disconnect' }:
         <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
           <path d="M16 3 28 27H4z" fill="var(--accent)" />
         </svg>
-        <span>Dash Cam</span>
+        <span>Better View Dash</span>
       </div>
       <div className="header-status">
         <span className={`status-pill tone-${status.tone}`} role="status">

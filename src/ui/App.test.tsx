@@ -18,6 +18,7 @@ describe('App', () => {
   it('opens on the camera connect screen', () => {
     render(<App />);
     expect(screen.getByRole('status')).toHaveTextContent('Not connected');
+    expect(screen.getByText('Better View Dash')).toBeInTheDocument();
     expect(screen.getByLabelText('Camera address')).toHaveValue('192.168.0.1');
     // Bluetooth + Wi-Fi joining needs the Android app; the browser offers the demo instead.
     expect(screen.getByRole('button', { name: 'Connect' })).toBeDisabled();

@@ -26,7 +26,7 @@ describe('lastVisit', () => {
   });
 
   it('ignores a damaged entry', () => {
-    localStorage.setItem('dashcam.lastVisit', '{not json');
+    localStorage.setItem('betterviewdash.lastVisit', '{not json');
     expect(lastVisit()).toBeUndefined();
   });
 });

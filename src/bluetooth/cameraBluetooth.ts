@@ -18,7 +18,7 @@ export interface CameraBluetooth extends GattAccess {
   disconnect(): Promise<void>;
 }
 
-const REMEMBERED_CAMERA_KEY = 'dashcam.bluetoothCamera';
+const REMEMBERED_CAMERA_KEY = 'betterviewdash.bluetoothCamera';
 const DIRECT_CONNECT_TIMEOUT_MS = 10_000;
 
 export function rememberedCamera(): BleDevice | null {

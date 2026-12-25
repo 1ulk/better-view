@@ -1,6 +1,6 @@
 // Run JavaScript inside the Android app's WebView, for debugging on a phone.
 //
-//   adb forward tcp:9333 localabstract:webview_devtools_remote_$(adb shell pidof app.dashcam.viewer)
+//   adb forward tcp:9333 localabstract:webview_devtools_remote_$(adb shell pidof app.betterview.dash)
 //   node tools/app-eval.mjs "document.title"
 //
 // Needs a debug build (the WebView is only inspectable there). Promises are awaited.

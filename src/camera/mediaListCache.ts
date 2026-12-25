@@ -6,7 +6,7 @@
 import { lastVisit } from './lastVisit';
 import type { CameraInfo, CameraMediaItem } from './virbProtocol';
 
-const PREFIX = 'dashcam.mediaList.';
+const PREFIX = 'betterviewdash.mediaList.';
 
 const keyFor = (camera: CameraInfo) => PREFIX + (camera.deviceId ?? camera.model);
 

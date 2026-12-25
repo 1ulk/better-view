@@ -22,7 +22,7 @@ export interface CameraNetworkDetails {
   vpnActive?: boolean;
 }
 
-/** The native side lives in android/app/src/main/java/app/dashcam/viewer/CameraWifiPlugin.java. */
+/** The native side lives in android/app/src/main/java/app/betterview/dash/CameraWifiPlugin.java. */
 export interface CameraWifiPlugin {
   /**
    * Join the camera's hotspot and route this app's traffic over it. Android asks the user to approve once.
@@ -40,7 +40,7 @@ export interface CameraWifiPlugin {
 
 export const CameraWifi = registerPlugin<CameraWifiPlugin>('CameraWifi');
 
-const APPROVED_NETWORKS_KEY = 'dashcam.approvedNetworks';
+const APPROVED_NETWORKS_KEY = 'betterviewdash.approvedNetworks';
 
 function approvedNetworks(): string[] {
   try {

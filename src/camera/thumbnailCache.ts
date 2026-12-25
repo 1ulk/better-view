@@ -8,7 +8,7 @@
  */
 import type { CameraMediaItem } from './virbProtocol';
 
-const DATABASE = 'dashcam';
+const DATABASE = 'betterviewdash';
 const STORE = 'thumbnails';
 
 let database: Promise<IDBDatabase | null> | undefined;

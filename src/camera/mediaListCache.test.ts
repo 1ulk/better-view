@@ -36,7 +36,7 @@ describe('media list cache', () => {
   });
 
   it('still reads lists saved by the previous version', () => {
-    localStorage.setItem('dashcam.mediaList.0000000001', JSON.stringify([{ ...clip, date: clip.date!.toISOString() }]));
+    localStorage.setItem('betterviewdash.mediaList.0000000001', JSON.stringify([{ ...clip, date: clip.date!.toISOString() }]));
     expect(loadMediaList(camera)).toHaveLength(1);
     expect(savedLists()[0]!.camera.deviceId).toBe('0000000001');
   });

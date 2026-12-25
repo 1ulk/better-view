@@ -1,8 +1,8 @@
 {
-  "name": "dashcam-web",
+  "name": "better-view-dash",
   "private": true,
   "version": "0.1.0",
-  "description": "An Android app for Garmin dash cams: connect over Bluetooth, join the camera's Wi-Fi, browse footage.",
+  "description": "Better View Dash: an Android app for Garmin dash cams—connect over Bluetooth, join the camera's Wi-Fi, and browse footage.",
   "type": "module",
   "engines": {
     "node": ">=22"

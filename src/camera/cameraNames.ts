@@ -5,7 +5,7 @@
  */
 import type { CameraNetwork } from '../bluetooth/cameraWifi';
 
-const KEY = 'dashcam.cameraModels';
+const KEY = 'betterviewdash.cameraModels';
 
 /** Wi-Fi name → model, e.g. { "DC Mini2-00001": "Dash Cam Mini 2" }. */
 export type CameraModels = Record<string, string>;

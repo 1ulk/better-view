@@ -1,6 +1,6 @@
-# GitHub APK builds and releases
+# Better View Dash: GitHub APK builds and releases
 
-The workflow in `.github/workflows/android-apk.yml` builds the Android app on GitHub-hosted runners.
+The workflow in `.github/workflows/android-apk.yml` builds Better View Dash on GitHub-hosted runners.
 
 | Trigger | Result |
 | --- | --- |
@@ -44,6 +44,8 @@ Use the next appropriate semantic version rather than copying `1.2.0` literally.
 This repository is public, so its Actions artifacts and Releases are public too. Personal clips, samples, reports, decompiled APKs and signing files are git-ignored and are not included.
 
 ## Install and update on the phone
+
+**Rename migration:** Better View Dash uses `app.betterview.dash`, replacing `app.dashcam.viewer`. It is a different Android app, not an update. Uninstall the old Dash Cam app first; its local data and cache do not migrate. In Obtainium, add Better View Dash as a new app rather than expecting an existing entry to change packages. The signing key is reused, but the package difference still prevents a direct update.
 
 For the first release, download `app-release.apk` from the GitHub Release and open it on the phone, allowing installation from that source. If the currently installed app was signed with a different debug or release key, Android will require uninstalling it first; that removes its local data.
 

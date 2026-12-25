@@ -6,7 +6,7 @@
 import { filterMedia } from './mediaLibrary';
 import type { CameraInfo, CameraMediaItem } from './virbProtocol';
 
-const KEY = 'dashcam.lastVisit';
+const KEY = 'betterviewdash.lastVisit';
 
 export interface LastVisit {
   model: string;

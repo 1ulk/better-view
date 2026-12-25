@@ -9,8 +9,8 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * block it as mixed content).
  */
 const config: CapacitorConfig = {
-  appId: 'app.dashcam.viewer',
-  appName: 'Dash Cam',
+  appId: 'app.betterview.dash',
+  appName: 'Better View Dash',
   webDir: 'dist',
   server: {
     androidScheme: 'http',
